@@ -167,13 +167,25 @@ cleannames <- function(data) {
 #' Repair column names
 #'
 #' @param data A data.frame.
-#' @param method Cleaning strategy to apply to names.
+#' @param method Cleaning strategy to apply to names: `"universal"` (the default) makes names
+#'   syntactic and unique as [cleannames()] does (lower case, `_` separators); `"unique"` only
+#'   fills empty names with `x` and suffixes repeats (`_1`, `_2`), leaving the rest as is;
+#'   `"minimal"` leaves the names unchanged.
 #'
 #' @return `data` with repaired column names.
+#' @examples
+#' d <- data.frame(1, 2, 3)
+#' names(d) <- c("Subject ID", "Subject ID", "")
+#' names(repairnames(d))
+#' names(repairnames(d, "unique"))
 #' @export
-repairnames <- function(data, method = c("unique", "universal", "minimal")) {
+repairnames <- function(data, method = c("universal", "unique", "minimal")) {
   df <- bt_as_data_frame(data)
-  names(df) <- bt_clean_names(names(df), method = match.arg(method))
+  nms <- names(df)
+  names(df) <- switch(match.arg(method),
+    universal = bt_clean_names(nms, "universal"),
+    unique = { nms[is.na(nms) | !nzchar(nms)] <- "x"; make.unique(nms, sep = "_") },
+    minimal = nms)
   bt_as_data_table(df)
 }
 
@@ -1660,11 +1672,23 @@ isblank <- function(x) bt_is_blank(x)
 removeaccents <- function(x) bt_remove_accents(x)
 #' Normalize Unicode text
 #'
-#' @param x An atomic vector.
+#' Puts text in Unicode normalization form C (composed: `"e"` + combining acute becomes one
+#' character) or D (decomposed), so that strings that look the same compare equal. Base R has no
+#' normalizer, so this uses a built-in canonical composition table covering Latin letters
+#' (Latin-1 Supplement, Latin Extended-A/B and Latin Extended Additional); other characters pass
+#' through unchanged.
 #'
-#' @return A character vector (currently returned unchanged).
+#' @param x An atomic vector.
+#' @param form `"NFC"` (composed, the default) or `"NFD"` (decomposed).
+#'
+#' @return A UTF-8 character vector the same length as `x`.
+#' @examples
+#' x <- c("caf\u00e9", "cafe\u0301")
+#' x[1] == x[2]
+#' normalizeunicode(x)[1] == normalizeunicode(x)[2]
+#' nchar(normalizeunicode(x, "NFD"))
 #' @export
-normalizeunicode <- function(x) x
+normalizeunicode <- function(x, form = c("NFC", "NFD")) bt_normalize_unicode(x, match.arg(form))
 #' Normalize text encoding to UTF-8
 #'
 #' @param x An atomic vector.
@@ -1836,11 +1860,15 @@ casewhen <- function(conditions, default = NA) {
 #' @param fun Function applied to each element, column, or group.
 #' @param ... Additional arguments (unused, or passed through depending on the function).
 #'
+#' Values declared missing through an `na` argument passed in `...` are not failures.
+#'
 #' @return A basetable of the failed indices and values.
+#' @examples
+#' parsefailures(c("72", "ND", "7x"), parseint, na = "ND")
 #' @export
 parsefailures <- function(x, fun, ...) {
   parsed <- tryCatch(fun(x, ...), error = function(e) rep(NA, length(x)))
-  failed <- is.na(parsed) & !is.na(x)
+  failed <- is.na(parsed) & !is.na(x) & !x %in% list(...)[["na"]]
   bt_as_data_table(data.frame(index = which(failed), value = x[failed], stringsAsFactors = FALSE))
 }
 #' Parse text as integers
@@ -1849,11 +1877,14 @@ parsefailures <- function(x, fun, ...) {
 #' @param na Values treated as missing before parsing.
 #' @param strict Raise an error if any non-missing value fails to parse.
 #'
-#' @return An integer vector.
+#' @return An integer vector. Values with a fractional part (`"72.5"`) are failures (`NA`), not
+#'   truncated.
 #' @export
 parseint <- function(x, na = character(), strict = FALSE) {
   x[x %in% na] <- NA
-  out <- suppressWarnings(as.integer(x))
+  v <- suppressWarnings(as.numeric(x))
+  out <- suppressWarnings(as.integer(v))
+  out[v != trunc(v)] <- NA
   if (strict && any(!is.na(x) & is.na(out))) stop("Parse failure.", call. = FALSE)
   out
 }
@@ -1861,15 +1892,21 @@ parseint <- function(x, na = character(), strict = FALSE) {
 #'
 #' @param x An atomic vector.
 #' @param decimal Decimal mark used in the input strings.
-#' @param grouping Thousands-grouping mark used in the input strings.
+#' @param grouping Thousands-grouping mark used in the input strings; `","` by default, or
+#'   `"."` when `decimal = ","`. `""` means no grouping mark.
 #' @param na Values treated as missing before parsing.
 #' @param strict Raise an error if any non-missing value fails to parse.
 #'
 #' @return A numeric vector.
+#' @examples
+#' parsenum(c("1,234.5", "4.8"))
+#' parsenum(c("1.234,5", "4,8"), decimal = ",")
+#' parsenum("1 234,5", decimal = ",", grouping = " ")
 #' @export
-parsenum <- function(x, decimal = ".", grouping = ",", na = character(), strict = FALSE) {
+parsenum <- function(x, decimal = ".", grouping = if (decimal == ",") "." else ",",
+                     na = character(), strict = FALSE) {
   x[x %in% na] <- NA
-  x <- gsub(grouping, "", x, fixed = TRUE)
+  if (nzchar(grouping)) x <- gsub(grouping, "", x, fixed = TRUE)
   if (decimal != ".") x <- sub(decimal, ".", x, fixed = TRUE)
   out <- suppressWarnings(as.numeric(x))
   if (strict && any(!is.na(x) & is.na(out))) stop("Parse failure.", call. = FALSE)
@@ -1880,13 +1917,19 @@ parsenum <- function(x, decimal = ".", grouping = ",", na = character(), strict 
 #' @param x An atomic vector.
 #' @param na Values treated as missing before parsing.
 #' @param strict Raise an error if any non-missing value fails to parse.
+#' @param true,false Spellings read as `TRUE` and `FALSE`, matched ignoring case and surrounding
+#'   spaces.
 #'
 #' @return A logical vector.
+#' @examples
+#' parselogical(c("TRUE", "f", "1"))
+#' parselogical(c("Yes", "non", "Y"), true = c("yes", "oui", "y"), false = c("no", "non", "n"))
 #' @export
-parselogical <- function(x, na = character(), strict = FALSE) {
+parselogical <- function(x, na = character(), strict = FALSE, true = c("true", "t", "1"),
+                         false = c("false", "f", "0")) {
   x[x %in% na] <- NA
-  map <- c("true" = TRUE, "t" = TRUE, "1" = TRUE, "false" = FALSE, "f" = FALSE, "0" = FALSE)
-  out <- unname(map[tolower(x)])
+  map <- setNames(rep(c(TRUE, FALSE), c(length(true), length(false))), tolower(c(true, false)))
+  out <- unname(map[tolower(trimws(x))])
   if (strict && any(!is.na(x) & is.na(out))) stop("Parse failure.", call. = FALSE)
   out
 }
@@ -1934,18 +1977,39 @@ parsedatetime <- function(x, formats, tz = "UTC", strict = FALSE) {
 #'
 #' @param x An atomic vector.
 #' @param strict Raise an error if any non-missing value fails to parse.
+#' @param decimal Decimal mark used in the input strings, as in [parsenum()].
 #'
-#' @return A numeric vector.
+#' @return A numeric vector of proportions: values ending in `%` are divided by 100, values
+#'   without `%` are taken as already proportions.
+#' @examples
+#' parsepercent(c("23.9%", "0.239", "87,5 %"))
+#' parsepercent("87,5%", decimal = ",")
 #' @export
-parsepercent <- function(x, strict = FALSE) parsenum(sub("%$", "", x), strict = strict) / 100
+parsepercent <- function(x, strict = FALSE, decimal = ".") {
+  p <- grepl("%\\s*$", x)
+  parsenum(sub("\\s*%\\s*$", "", x), decimal = decimal, strict = strict) / ifelse(p, 100, 1)
+}
 #' Parse a currency string as a number
+#'
+#' Removes any currency symbol (`$`, the euro and pound signs, and every other Unicode currency
+#' sign), spaces, and a currency code or abbreviation written before or after the amount
+#' (`MAD`, `EUR`, `Dhs`), then parses the rest with [parsenum()].
 #'
 #' @param x An atomic vector.
 #' @param strict Raise an error if any non-missing value fails to parse.
+#' @param decimal,grouping Decimal and grouping marks, as in [parsenum()].
 #'
 #' @return A numeric vector.
+#' @examples
+#' parsecurrency(c("$1,250", "MAD 1,250", "1,250.50 USD"))
+#' parsecurrency(c("1 250,00 \u20ac", "-1.250 Dhs"), decimal = ",")
 #' @export
-parsecurrency <- function(x, strict = FALSE) parsenum(gsub("[$,]", "", x), strict = strict)
+parsecurrency <- function(x, strict = FALSE, decimal = ".",
+                          grouping = if (decimal == ",") "." else ",") {
+  x <- gsub("[\\p{Sc}\\s\\p{Zs}]+", "", x, perl = TRUE)
+  x <- gsub("^\\p{L}+\\.?|\\p{L}+\\.?$", "", x, perl = TRUE)
+  parsenum(x, decimal = decimal, grouping = grouping, strict = strict)
+}
 #' Convert selected columns with a function
 #'
 #' @param data A data.frame.

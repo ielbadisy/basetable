@@ -4,14 +4,26 @@
 \alias{normalizeunicode}
 \title{Normalize Unicode text}
 \usage{
-normalizeunicode(x)
+normalizeunicode(x, form = c("NFC", "NFD"))
 }
 \arguments{
 \item{x}{An atomic vector.}
+
+\item{form}{\code{"NFC"} (composed, the default) or \code{"NFD"} (decomposed).}
 }
 \value{
-A character vector (currently returned unchanged).
+A UTF-8 character vector the same length as \code{x}.
 }
 \description{
-Normalize Unicode text
+Puts text in Unicode normalization form C (composed: \code{"e"} + combining acute becomes one
+character) or D (decomposed), so that strings that look the same compare equal. Base R has no
+normalizer, so this uses a built-in canonical composition table covering Latin letters
+(Latin-1 Supplement, Latin Extended-A/B and Latin Extended Additional); other characters pass
+through unchanged.
+}
+\examples{
+x <- c("caf\u00e9", "cafe\u0301")
+x[1] == x[2]
+normalizeunicode(x)[1] == normalizeunicode(x)[2]
+nchar(normalizeunicode(x, "NFD"))
 }

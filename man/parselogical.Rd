@@ -4,7 +4,13 @@
 \alias{parselogical}
 \title{Parse text as logicals}
 \usage{
-parselogical(x, na = character(), strict = FALSE)
+parselogical(
+  x,
+  na = character(),
+  strict = FALSE,
+  true = c("true", "t", "1"),
+  false = c("false", "f", "0")
+)
 }
 \arguments{
 \item{x}{An atomic vector.}
@@ -12,10 +18,17 @@ parselogical(x, na = character(), strict = FALSE)
 \item{na}{Values treated as missing before parsing.}
 
 \item{strict}{Raise an error if any non-missing value fails to parse.}
+
+\item{true, false}{Spellings read as \code{TRUE} and \code{FALSE}, matched ignoring case and surrounding
+spaces.}
 }
 \value{
 A logical vector.
 }
 \description{
 Parse text as logicals
+}
+\examples{
+parselogical(c("TRUE", "f", "1"))
+parselogical(c("Yes", "non", "Y"), true = c("yes", "oui", "y"), false = c("no", "non", "n"))
 }

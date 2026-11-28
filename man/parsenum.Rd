@@ -4,14 +4,21 @@
 \alias{parsenum}
 \title{Parse text as numbers}
 \usage{
-parsenum(x, decimal = ".", grouping = ",", na = character(), strict = FALSE)
+parsenum(
+  x,
+  decimal = ".",
+  grouping = if (decimal == ",") "." else ",",
+  na = character(),
+  strict = FALSE
+)
 }
 \arguments{
 \item{x}{An atomic vector.}
 
 \item{decimal}{Decimal mark used in the input strings.}
 
-\item{grouping}{Thousands-grouping mark used in the input strings.}
+\item{grouping}{Thousands-grouping mark used in the input strings; \code{","} by default, or
+\code{"."} when \code{decimal = ","}. \code{""} means no grouping mark.}
 
 \item{na}{Values treated as missing before parsing.}
 
@@ -22,4 +29,9 @@ A numeric vector.
 }
 \description{
 Parse text as numbers
+}
+\examples{
+parsenum(c("1,234.5", "4.8"))
+parsenum(c("1.234,5", "4,8"), decimal = ",")
+parsenum("1 234,5", decimal = ",", grouping = " ")
 }
