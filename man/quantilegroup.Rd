@@ -12,7 +12,9 @@ quantilegroup(x, n = 5)
 \item{n}{Integer count.}
 }
 \value{
-A factor of quantile bins.
+A factor of quantile bins. When ties make some quantiles equal,
+duplicate breaks are dropped and fewer than \code{n} groups are returned, with
+a warning.
 }
 \description{
 Bin a vector into quantile groups

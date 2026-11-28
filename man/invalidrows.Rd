@@ -4,15 +4,20 @@
 \alias{invalidrows}
 \title{Rows that fail a condition}
 \usage{
-invalidrows(data, condition)
+invalidrows(data, condition, na = c("pass", "fail"))
 }
 \arguments{
 \item{data}{A data.frame.}
 
-\item{condition}{A logical expression evaluated in the context of \code{data}.}
+\item{condition}{A logical expression evaluated in the context of \code{data},
+then of the calling frame.}
+
+\item{na}{How a row where \code{condition} is \code{NA} is judged: \code{"pass"} (default, ignored) or
+\code{"fail"} (treated as a violation).}
 }
 \value{
-The rows of \code{data} for which \code{condition} is not \code{TRUE}.
+The rows of \code{data} for which \code{condition} is \code{FALSE} (and \code{NA} when
+\code{na = "fail"}).
 }
 \description{
 Rows that fail a condition
