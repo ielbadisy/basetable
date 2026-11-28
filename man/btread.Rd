@@ -20,7 +20,8 @@ btread(
   guess_max = 10000,
   lazy = FALSE,
   n_threads = bt_default_threads(),
-  as = c("data.frame", "basetable")
+  as = c("data.frame", "basetable"),
+  encoding = "UTF-8"
 )
 }
 \arguments{
@@ -64,6 +65,10 @@ fields.}
 \item{n_threads}{Number of worker threads for the eager numeric fill.}
 
 \item{as}{Return \code{"data.frame"} (default) or \code{"basetable"}.}
+
+\item{encoding}{Encoding of the file, any name \code{\link[=iconv]{iconv()}} knows (\code{"latin1"},
+\code{"CP1252"}, ...). Character columns and names are converted to UTF-8.
+The default \code{"UTF-8"} reads the bytes as they are.}
 }
 \value{
 A data.frame.
@@ -83,4 +88,6 @@ makes "read a few columns from a wide file" close to free.
 p <- tempfile(fileext = ".csv")
 write.csv(head(iris), p, row.names = FALSE)
 btread(p)
+btread(p, header = FALSE, skip = 1, col_names = names(iris),
+       col_select = c("Species", "Sepal.Length"))
 }
