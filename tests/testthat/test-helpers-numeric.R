@@ -26,13 +26,13 @@ test_that("percentchange/percentrank", {
 
   x <- c(10, 20, 20, 30)
   out <- percentrank(x)
-  expect_equal(out[1], 1 / 4)
+  expect_equal(out[1], 0)
   expect_equal(out[4], 1)
 })
 
 test_that("cumcount/cumedist/cumavg", {
-  expect_equal(cumcount(c("a", "b", "c")), 1:3)
-  expect_equal(cumedist(c("a", "a", "b")), cumsum(!duplicated(c("a", "a", "b"))) / 1:3)
+  expect_equal(rownumber(c("a", "b", "c")), 1:3)
+  expect_equal(cumedist(c("a", "a", "b")), c(2, 2, 3) / 3)
   expect_equal(cumavg(c(1, 2, 3)), c(1, 1.5, 2))
 })
 

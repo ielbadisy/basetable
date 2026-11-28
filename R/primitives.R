@@ -384,12 +384,14 @@ reverse <- function(data) {
 #' @param data A data.frame.
 #' @param by Character vector of column names identifying groups or join keys.
 #' @param order Optional column(s) used to break ties before picking first/last rows.
+#' @param na.last Where rows with a missing `order` value sort. The default
+#'   `TRUE` puts them last, so the earliest non-missing `order` value is picked.
 #'
 #' @return One row per group.
 #' @export
-firstby <- function(data, by, order = NULL) {
+firstby <- function(data, by, order = NULL, na.last = TRUE) {
   df <- bt_as_data_frame(data)
-  if (!is.null(order)) df <- bt_order_data(df, order)
+  if (!is.null(order)) df <- bt_order_data(df, order, na.last = na.last)
   df <- df[!duplicated(df[, bt_resolve_cols(df, by), drop = FALSE]), , drop = FALSE]
   bt_as_data_table(df)
 }
@@ -399,12 +401,15 @@ firstby <- function(data, by, order = NULL) {
 #' @param data A data.frame.
 #' @param by Character vector of column names identifying groups or join keys.
 #' @param order Optional column(s) used to break ties before picking first/last rows.
+#' @param na.last Where rows with a missing `order` value sort. The default
+#'   `FALSE` puts them first (as missing values sort lowest in SAS), so the
+#'   latest non-missing `order` value is picked, as SAS `LAST.` does.
 #'
 #' @return One row per group.
 #' @export
-lastby <- function(data, by, order = NULL) {
+lastby <- function(data, by, order = NULL, na.last = FALSE) {
   df <- bt_as_data_frame(data)
-  if (!is.null(order)) df <- bt_order_data(df, order)
+  if (!is.null(order)) df <- bt_order_data(df, order, na.last = na.last)
   key <- bt_resolve_cols(df, by)
   keep <- !duplicated(df[, key, drop = FALSE], fromLast = TRUE)
   bt_as_data_table(df[keep, , drop = FALSE])
@@ -528,11 +533,14 @@ rowcount <- function(data, cols = NULL, value = TRUE, na.rm = FALSE) {
 #' @param cols Character vector of column names.
 #' @param na.rm Drop missing values before computing the result.
 #'
-#' @return A vector of first values.
+#' @return A vector of first values. When all columns share one class (Date,
+#'   POSIXct, numeric, ...) the result keeps it; otherwise it is the common
+#'   type of [as.matrix()].
 #' @export
 rowfirst <- function(data, cols = NULL, na.rm = FALSE) {
   df <- bt_as_data_frame(data)
   if (!is.null(cols)) df <- df[, bt_resolve_cols(df, cols), drop = FALSE]
+  if (bt_same_class(df)) return(bt_row_pick(df, na.rm))
   mat <- as.matrix(df)
   if (!na.rm) return(mat[, 1L])
   nonna <- !is.na(mat)
@@ -548,11 +556,12 @@ rowfirst <- function(data, cols = NULL, na.rm = FALSE) {
 #' @param cols Character vector of column names.
 #' @param na.rm Drop missing values before computing the result.
 #'
-#' @return A vector of last values.
+#' @return A vector of last values, with the same class rule as [rowfirst()].
 #' @export
 rowlast <- function(data, cols = NULL, na.rm = FALSE) {
   df <- bt_as_data_frame(data)
   if (!is.null(cols)) df <- df[, bt_resolve_cols(df, cols), drop = FALSE]
+  if (bt_same_class(df)) return(bt_row_pick(rev(df), na.rm))
   mat <- as.matrix(df)
   if (!na.rm) return(mat[, ncol(mat)])
   nonna <- !is.na(mat)
@@ -560,6 +569,18 @@ rowlast <- function(data, cols = NULL, na.rm = FALSE) {
   idx <- ncol(mat) - idx_rev + 1L
   out <- mat[cbind(seq_len(nrow(mat)), idx)]
   out[rowSums(nonna) == 0] <- NA
+  out
+}
+
+# Factors are left to the matrix path: their levels may differ across columns.
+bt_same_class <- function(df) {
+  ncol(df) > 0L && !any(vapply(df, is.factor, logical(1))) &&
+    length(unique(lapply(df, class))) == 1L
+}
+
+bt_row_pick <- function(df, na.rm) {
+  out <- df[[1L]]
+  if (na.rm) for (v in df[-1L]) { i <- is.na(out); out[i] <- v[i] }
   out
 }
 
@@ -584,10 +605,13 @@ rowapply <- function(data, cols = NULL, fun, ...) {
 #' @param n Integer count.
 #' @param default Value used to fill positions with no lagged observation.
 #'
-#' @return `x` shifted forward by `n` positions.
+#' @return `x` shifted forward by `n` positions, with the length and class of `x`.
 #' @export
 lagvalue <- function(x, n = 1L, default = NA) {
-  c(rep(default, n), utils::head(x, -n))
+  i <- seq_along(x) - n
+  out <- x[replace(i, i < 1L, NA)]
+  out[i < 1L] <- default
+  out
 }
 
 #' Lead a vector
@@ -596,10 +620,13 @@ lagvalue <- function(x, n = 1L, default = NA) {
 #' @param n Integer count.
 #' @param default Value used to fill positions with no leading observation.
 #'
-#' @return `x` shifted backward by `n` positions.
+#' @return `x` shifted backward by `n` positions, with the length and class of `x`.
 #' @export
 leadvalue <- function(x, n = 1L, default = NA) {
-  c(utils::tail(x, -n), rep(default, n))
+  i <- seq_along(x) + n
+  out <- x[replace(i, i > length(x), NA)]
+  out[i > length(x)] <- default
+  out
 }
 
 #' Lagged difference
@@ -631,35 +658,62 @@ denserank <- function(x) match(x, sort(unique(x)))
 
 #' Percentile rank of a vector
 #'
+#' Computes `(rank - 1) / (n - 1)`, where `rank` is the minimum rank of tied
+#' values and `n` the number of non-missing values, as SQL `PERCENT_RANK()`
+#' and `dplyr::percent_rank()`: the smallest value gets 0, the largest 1.
+#'
 #' @param x An atomic vector.
 #'
-#' @return A numeric vector of percentile ranks in `[0, 1]`.
+#' @return A numeric vector of percentile ranks in `[0, 1]`; missing values stay missing.
 #' @export
-percentrank <- function(x) rank(x, ties.method = "average", na.last = "keep") / sum(!is.na(x))
+percentrank <- function(x) (rank(x, ties.method = "min", na.last = "keep") - 1) / (sum(!is.na(x)) - 1)
 
 #' Cumulative empirical distribution
 #'
+#' The proportion of non-missing values less than or equal to each value
+#' (the empirical CDF evaluated at `x`), as SQL `CUME_DIST()` and
+#' `dplyr::cume_dist()`.
+#'
 #' @param x An atomic vector.
 #'
-#' @return A numeric vector.
+#' @return A numeric vector in `(0, 1]`; missing values stay missing.
+#' @examples
+#' cumedist(c(1, 2, 2, 3))
 #' @export
-cumedist <- function(x) cumsum(!duplicated(x)) / seq_along(x)
+cumedist <- function(x) rank(x, ties.method = "max", na.last = "keep") / sum(!is.na(x))
 
 #' Cumulative mean
 #'
 #' @param x An atomic vector.
+#' @param na.rm If `TRUE`, missing values are skipped: each position gets the
+#'   mean of the non-missing values up to it (`NA` before the first one). If
+#'   `FALSE` (default), a missing value makes every later mean missing.
 #'
 #' @return A numeric vector.
+#' @examples
+#' cumavg(c(1, NA, 3), na.rm = TRUE)
 #' @export
-cumavg <- function(x) cumsum(x) / seq_along(x)
+cumavg <- function(x, na.rm = FALSE) {
+  if (!na.rm) return(cumsum(x) / seq_along(x))
+  k <- cumsum(!is.na(x))
+  out <- cumsum(replace(x, is.na(x), 0)) / k
+  out[k == 0L] <- NA
+  out
+}
 
 #' Cumulative row counter
+#'
+#' Soft-deprecated: use [rownumber()], which returns the same sequence.
 #'
 #' @param x An atomic vector.
 #'
 #' @return An integer sequence along `x`.
+#' @keywords internal
 #' @export
-cumcount <- function(x) seq_along(x)
+cumcount <- function(x) {
+  softdeprecated("rownumber", parent.frame())
+  rownumber(x)
+}
 
 bt_roll_window <- function(n, width, align) {
   switch(
@@ -879,11 +933,18 @@ replacewhere <- function(data, condition, cols, value) {
 #' @param data A data.frame.
 #' @param by Character vector of column names identifying groups or join keys.
 #' @param margin Column(s) defining the totals used to compute proportions.
+#' @param na.rm If `TRUE`, rows with a missing value in `by` are dropped
+#'   before counting, so they are not in the proportion denominators. If
+#'   `FALSE` (default) they are counted, and their rows come last.
 #'
 #' @return A basetable of counts (and proportions when `margin` is supplied).
 #' @export
-propcount <- function(data, by, margin = NULL) {
-  out <- count(data, by = by, sort = FALSE, name = "n")
+propcount <- function(data, by, margin = NULL, na.rm = FALSE) {
+  df <- bt_as_data_frame(data)
+  by <- bt_resolve_cols(df, by)
+  if (na.rm) df <- df[stats::complete.cases(df[by]), , drop = FALSE]
+  out <- count(df, by = by, sort = FALSE, name = "n")
+  out <- bt_na_last(out, by)
   if (is.null(margin)) {
     out$prop <- out$n / sum(out$n)
     return(out)
@@ -2033,11 +2094,22 @@ weekday <- function(x) weekdays(as.Date(x))
 yearday <- function(x) as.integer(format(as.Date(x), "%j"))
 #' Extract the week of year
 #'
+#' Weeks start on `week_start` and week 1 begins on the first such day of the
+#' year; earlier days are week 0. With `week_start = 1` this is `%W` of
+#' [strftime()], with `week_start = 7` it is `%U`. This is not the ISO 8601
+#' week number (`%V`).
+#'
 #' @param x An atomic vector.
+#' @param week_start Day the week starts on, 1 (Monday, default, as ISO 8601)
+#'   to 7 (Sunday). [floordate()] uses the same default.
 #'
 #' @return An integer vector.
 #' @export
-week <- function(x) as.integer(format(as.Date(x), "%U"))
+week <- function(x, week_start = 1L) {
+  d <- as.Date(x)
+  wd <- (as.integer(format(d, "%u")) - week_start) %% 7L
+  (as.integer(format(d, "%j")) + 6L - wd) %/% 7L
+}
 #' Extract the calendar quarter
 #'
 #' @param x An atomic vector.
@@ -2066,11 +2138,11 @@ minute <- function(x) as.integer(format(as.POSIXct(x), "%M"))
 #' @return An integer vector.
 #' @export
 second <- function(x) as.integer(format(as.POSIXct(x), "%S"))
-bt_floor_date <- function(d, unit) {
+bt_floor_date <- function(d, unit, week_start = 1L) {
   switch(
     unit,
     day = d,
-    week = d - (as.integer(format(d, "%u")) - 1L),
+    week = d - (as.integer(format(d, "%u")) - week_start) %% 7L,
     month = as.Date(format(d, "%Y-%m-01")),
     year = as.Date(format(d, "%Y-01-01"))
   )
@@ -2094,7 +2166,7 @@ bt_ceiling_date <- function(d, unit) {
 }
 
 bt_add_months_one <- function(day, n_months, invalid) {
-  if (is.na(day)) {
+  if (is.na(day) || is.na(n_months)) {
     return(NA_real_)
   }
   y <- as.integer(format(day, "%Y"))
@@ -2130,11 +2202,13 @@ bt_as_datetime <- function(x) {
 #'
 #' @param x An atomic vector.
 #' @param unit Time unit to round to.
+#' @param week_start Day a week starts on for `unit = "week"`, 1 (Monday,
+#'   default) to 7 (Sunday), as in [week()].
 #'
 #' @return A Date vector.
 #' @export
-floordate <- function(x, unit = c("day", "week", "month", "year")) {
-  bt_floor_date(as.Date(x), match.arg(unit))
+floordate <- function(x, unit = c("day", "week", "month", "year"), week_start = 1L) {
+  bt_floor_date(as.Date(x), match.arg(unit), week_start)
 }
 #' Round a date up to a unit
 #'

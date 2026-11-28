@@ -4,14 +4,21 @@
 \alias{cumavg}
 \title{Cumulative mean}
 \usage{
-cumavg(x)
+cumavg(x, na.rm = FALSE)
 }
 \arguments{
 \item{x}{An atomic vector.}
+
+\item{na.rm}{If \code{TRUE}, missing values are skipped: each position gets the
+mean of the non-missing values up to it (\code{NA} before the first one). If
+\code{FALSE} (default), a missing value makes every later mean missing.}
 }
 \value{
 A numeric vector.
 }
 \description{
 Cumulative mean
+}
+\examples{
+cumavg(c(1, NA, 3), na.rm = TRUE)
 }

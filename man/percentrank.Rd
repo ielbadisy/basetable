@@ -10,8 +10,10 @@ percentrank(x)
 \item{x}{An atomic vector.}
 }
 \value{
-A numeric vector of percentile ranks in \verb{[0, 1]}.
+A numeric vector of percentile ranks in \verb{[0, 1]}; missing values stay missing.
 }
 \description{
-Percentile rank of a vector
+Computes \code{(rank - 1) / (n - 1)}, where \code{rank} is the minimum rank of tied
+values and \code{n} the number of non-missing values, as SQL \code{PERCENT_RANK()}
+and \code{dplyr::percent_rank()}: the smallest value gets 0, the largest 1.
 }

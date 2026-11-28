@@ -8,7 +8,8 @@ test_that("date component extractors match base R", {
   expect_equal(day(d), c(15L, 31L))
   expect_equal(weekday(d), weekdays(d))
   expect_equal(yearday(d), as.integer(format(d, "%j")))
-  expect_equal(week(d), as.integer(format(d, "%U")))
+  expect_equal(week(d), as.integer(format(d, "%W")))
+  expect_equal(week(d, week_start = 7), as.integer(format(d, "%U")))
   expect_equal(quarter(d), c(1L, 4L))
 })
 

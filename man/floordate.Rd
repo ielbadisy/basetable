@@ -4,12 +4,15 @@
 \alias{floordate}
 \title{Round a date down to a unit}
 \usage{
-floordate(x, unit = c("day", "week", "month", "year"))
+floordate(x, unit = c("day", "week", "month", "year"), week_start = 1L)
 }
 \arguments{
 \item{x}{An atomic vector.}
 
 \item{unit}{Time unit to round to.}
+
+\item{week_start}{Day a week starts on for \code{unit = "week"}, 1 (Monday,
+default) to 7 (Sunday), as in \code{\link[=week]{week()}}.}
 }
 \value{
 A Date vector.
