@@ -4,7 +4,7 @@
 \alias{propcount}
 \title{Grouped counts with proportions}
 \usage{
-propcount(data, by, margin = NULL)
+propcount(data, by, margin = NULL, na.rm = FALSE)
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -12,6 +12,10 @@ propcount(data, by, margin = NULL)
 \item{by}{Character vector of column names identifying groups or join keys.}
 
 \item{margin}{Column(s) defining the totals used to compute proportions.}
+
+\item{na.rm}{If \code{TRUE}, rows with a missing value in \code{by} are dropped
+before counting, so they are not in the proportion denominators. If
+\code{FALSE} (default) they are counted, and their rows come last.}
 }
 \value{
 A basetable of counts (and proportions when \code{margin} is supplied).

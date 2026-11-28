@@ -14,7 +14,7 @@ lagvalue(x, n = 1L, default = NA)
 \item{default}{Value used to fill positions with no lagged observation.}
 }
 \value{
-\code{x} shifted forward by \code{n} positions.
+\code{x} shifted forward by \code{n} positions, with the length and class of \code{x}.
 }
 \description{
 Lag a vector

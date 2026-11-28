@@ -10,8 +10,13 @@ cumedist(x)
 \item{x}{An atomic vector.}
 }
 \value{
-A numeric vector.
+A numeric vector in \verb{(0, 1]}; missing values stay missing.
 }
 \description{
-Cumulative empirical distribution
+The proportion of non-missing values less than or equal to each value
+(the empirical CDF evaluated at \code{x}), as SQL \code{CUME_DIST()} and
+\code{dplyr::cume_dist()}.
+}
+\examples{
+cumedist(c(1, 2, 2, 3))
 }

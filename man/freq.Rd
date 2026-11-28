@@ -4,7 +4,7 @@
 \alias{freq}
 \title{Frequency table}
 \usage{
-freq(data, column, by = NULL, prop = FALSE, sort = TRUE, ...)
+freq(data, column, by = NULL, prop = FALSE, sort = TRUE, ..., na.rm = FALSE)
 }
 \arguments{
 \item{data}{A data frame, or a single path to a delimited text file. In file mode the second argument is taken as the grouping column(s).}
@@ -18,6 +18,10 @@ freq(data, column, by = NULL, prop = FALSE, sort = TRUE, ...)
 \item{sort}{Whether to sort rows by descending frequency.}
 
 \item{...}{In file mode, reader options such as \code{where}, \code{delim}.}
+
+\item{na.rm}{If \code{TRUE}, rows with a missing \code{column} are dropped
+before counting, so they are not in the proportion denominators. If
+\code{FALSE} (default) they are counted, and their rows come last.}
 }
 \value{
 A basetable containing frequencies, and proportions when requested.

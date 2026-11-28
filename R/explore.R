@@ -130,9 +130,12 @@ profile <- function(data, cols = NULL, top_n = 3, ...) {
 #' @param prop Whether to include proportions.
 #' @param sort Whether to sort rows by descending frequency.
 #' @param ... In file mode, reader options such as \code{where}, \code{delim}.
+#' @param na.rm If \code{TRUE}, rows with a missing \code{column} are dropped
+#'   before counting, so they are not in the proportion denominators. If
+#'   \code{FALSE} (default) they are counted, and their rows come last.
 #' @return A basetable containing frequencies, and proportions when requested.
 #' @export
-freq <- function(data, column, by = NULL, prop = FALSE, sort = TRUE, ...) {
+freq <- function(data, column, by = NULL, prop = FALSE, sort = TRUE, ..., na.rm = FALSE) {
   if (is.character(data) && length(data) == 1L) {
     groups <- if (!missing(column)) column else by
     return(freq_from_file(data, by = groups, sort = sort, ...))
@@ -145,6 +148,7 @@ freq <- function(data, column, by = NULL, prop = FALSE, sort = TRUE, ...) {
 
   by <- if (is.null(by)) character(0) else bt_resolve_cols(df, by)
   groups <- c(by, column)
+  if (na.rm) df <- df[!is.na(df[[column]]), , drop = FALSE]
   out <- count(df, by = groups, sort = FALSE)
 
   if (prop) {
@@ -164,7 +168,13 @@ freq <- function(data, column, by = NULL, prop = FALSE, sort = TRUE, ...) {
     out <- bt_engine_order(out, by = "n", decreasing = TRUE)
   }
 
-  bt_as_data_table(out)
+  bt_na_last(out, column)
+}
+
+# Move rows with a missing value in `cols` to the end, keeping the order otherwise.
+bt_na_last <- function(data, cols) {
+  df <- bt_as_data_frame(data)
+  bt_as_data_table(df[order(!stats::complete.cases(df[cols]), method = "radix"), , drop = FALSE])
 }
 
 #' Table 1-style descriptive summary
@@ -232,7 +242,7 @@ summarytab <- function(data, vars = NULL, by = NULL, overall = TRUE, p_value = F
   }
 
   group <- if (is.null(by)) NULL else df[[by]]
-  group_keys <- if (is.null(group)) character(0) else bt_summarytab_keys(group)
+  group_keys <- if (is.null(group)) character(0) else bt_summarytab_keys(group, sort = is.numeric(group))
   group_labels <- vapply(group_keys, bt_summarytab_label, character(1))
 
   rows <- vector("list", length = 0L)
@@ -432,11 +442,12 @@ bt_summarytab_number <- function(x, digits = 1) {
     return("NA")
   }
 
-  formatC(x, digits = digits, format = "f")
+  # round first and add 0 so values that round to zero print "0.0", not "-0.0"
+  formatC(round(x, digits) + 0, digits = digits, format = "f")
 }
 
-bt_summarytab_keys <- function(x) {
-  x_chr <- as.character(x)
+bt_summarytab_keys <- function(x, sort = FALSE) {
+  x_chr <- as.character(if (sort) sort(x) else x)
   observed <- unique(x_chr[!is.na(x_chr)])
 
   if (is.factor(x)) {
@@ -485,8 +496,8 @@ bt_summarytab_p_value <- function(x, group) {
         stats::oneway.test(x ~ group)$p.value
       }
     } else {
-      x_tab <- ifelse(is.na(x), "Missing", as.character(x))
-      tbl <- table(x_tab, group, useNA = "ifany")
+      # missing values are reported as a row but are not a category of the test
+      tbl <- table(as.character(x), group)
 
       if (nrow(tbl) < 2L || ncol(tbl) < 2L) {
         NA_real_
@@ -496,7 +507,7 @@ bt_summarytab_p_value <- function(x, group) {
     }
   }, error = function(e) {
     if (!is.numeric(x)) {
-      tbl <- table(ifelse(is.na(x), "Missing", as.character(x)), group, useNA = "ifany")
+      tbl <- table(as.character(x), group)
       if (all(dim(tbl) == c(2L, 2L))) {
         return(stats::fisher.test(tbl)$p.value)
       }

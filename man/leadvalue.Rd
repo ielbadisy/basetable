@@ -14,7 +14,7 @@ leadvalue(x, n = 1L, default = NA)
 \item{default}{Value used to fill positions with no leading observation.}
 }
 \value{
-\code{x} shifted backward by \code{n} positions.
+\code{x} shifted backward by \code{n} positions, with the length and class of \code{x}.
 }
 \description{
 Lead a vector

@@ -4,14 +4,20 @@
 \alias{week}
 \title{Extract the week of year}
 \usage{
-week(x)
+week(x, week_start = 1L)
 }
 \arguments{
 \item{x}{An atomic vector.}
+
+\item{week_start}{Day the week starts on, 1 (Monday, default, as ISO 8601)
+to 7 (Sunday). \code{\link[=floordate]{floordate()}} uses the same default.}
 }
 \value{
 An integer vector.
 }
 \description{
-Extract the week of year
+Weeks start on \code{week_start} and week 1 begins on the first such day of the
+year; earlier days are week 0. With \code{week_start = 1} this is \verb{\%W} of
+\code{\link[=strftime]{strftime()}}, with \code{week_start = 7} it is \verb{\%U}. This is not the ISO 8601
+week number (\verb{\%V}).
 }

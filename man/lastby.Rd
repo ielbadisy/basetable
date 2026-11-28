@@ -4,7 +4,7 @@
 \alias{lastby}
 \title{Last row within each group}
 \usage{
-lastby(data, by, order = NULL)
+lastby(data, by, order = NULL, na.last = FALSE)
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -12,6 +12,10 @@ lastby(data, by, order = NULL)
 \item{by}{Character vector of column names identifying groups or join keys.}
 
 \item{order}{Optional column(s) used to break ties before picking first/last rows.}
+
+\item{na.last}{Where rows with a missing \code{order} value sort. The default
+\code{FALSE} puts them first (as missing values sort lowest in SAS), so the
+latest non-missing \code{order} value is picked, as SAS \code{LAST.} does.}
 }
 \value{
 One row per group.

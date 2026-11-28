@@ -13,5 +13,6 @@ cumcount(x)
 An integer sequence along \code{x}.
 }
 \description{
-Cumulative row counter
+Soft-deprecated: use \code{\link[=rownumber]{rownumber()}}, which returns the same sequence.
 }
+\keyword{internal}

@@ -14,7 +14,7 @@ rowlast(data, cols = NULL, na.rm = FALSE)
 \item{na.rm}{Drop missing values before computing the result.}
 }
 \value{
-A vector of last values.
+A vector of last values, with the same class rule as \code{\link[=rowfirst]{rowfirst()}}.
 }
 \description{
 Last non-missing value across columns, per row

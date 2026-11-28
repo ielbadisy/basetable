@@ -14,7 +14,9 @@ rowfirst(data, cols = NULL, na.rm = FALSE)
 \item{na.rm}{Drop missing values before computing the result.}
 }
 \value{
-A vector of first values.
+A vector of first values. When all columns share one class (Date,
+POSIXct, numeric, ...) the result keeps it; otherwise it is the common
+type of \code{\link[=as.matrix]{as.matrix()}}.
 }
 \description{
 First non-missing value across columns, per row

@@ -6,7 +6,10 @@
 #' @param data A data frame, or a single path to a delimited text file for the fused one-pass file mode.
 #' @param by Character vector of grouping columns.
 #' @param value Optional character vector of value columns to summarize.
-#' @param fun Summary function applied to each value column. In file mode this is one or more of \code{"sum"}, \code{"mean"}, \code{"var"}, \code{"sd"}, \code{"min"}, \code{"max"}, \code{"n"}, given as strings or as the functions themselves (\code{mean}, \code{list(mean, sd)}), and defaults to \code{"sum"}.
+#' @param fun Summary function applied to each value column: a function, its name as a string, or
+#'   several as a list (\code{list(mean, sd)}, named to set the column suffix) or character vector;
+#'   with several, output columns are named \code{<value>_<fun>} (\code{length} is shown as
+#'   \code{n}). In file mode this is one or more of \code{"sum"}, \code{"mean"}, \code{"var"}, \code{"sd"}, \code{"min"}, \code{"max"}, \code{"n"}, given as strings or as the functions themselves (\code{mean}, \code{list(mean, sd)}), and defaults to \code{"sum"}.
 #' @param ... Additional arguments passed to \code{fun}; in file mode, reader options such as \code{where}, \code{delim}, \code{n_threads}, and \code{col_types} (a named vector typing the \code{by} columns, e.g. \code{c(id = "character")}).
 #' @param na.rm Whether to remove missing values before summarizing (defaults to \code{TRUE} in file mode). A custom \code{fun} receives \code{na.rm} when it has an \code{na.rm} argument, or through \code{...} when \code{na.rm} is set explicitly.
 #' @param sort Whether to sort output rows by group.
@@ -43,9 +46,24 @@ aggregate <- function(data, by, value = NULL, fun, ..., na.rm = FALSE, sort = TR
     value <- bt_resolve_cols(df, value)
   }
 
+  if (is.list(fun) || (is.character(fun) && length(fun) > 1L)) {
+    return(bt_aggregate_multi(df, by, value, fun, list(...),
+                              if (missing(na.rm)) list() else list(na.rm = na.rm), sort))
+  }
   native_fun <- bt_aggregate_fun_name(substitute(fun), fun)
   if (!is.null(native_fun) && length(list(...)) == 0L) {
+    if (native_fun %in% c("min", "max")) {
+      chr <- value[vapply(df[value], is.character, logical(1))]
+      if (length(chr)) stop(sprintf(paste(
+        "aggregate(): `%s` is character; %s() needs numbers or dates.",
+        "If it holds dates, parse it first, e.g. with parsedate()."), chr[1L], native_fun), call. = FALSE)
+    }
     out <- bt_engine_aggregate(df, by = by, value = value, fun = native_fun, na.rm = na.rm)
+    # min/max of a Date or POSIXct column is a date: restore what the engine drops
+    if (native_fun %in% c("min", "max")) for (nm in value) {
+      cl <- oldClass(df[[nm]])
+      if (!is.null(cl)) out[[nm]] <- structure(out[[nm]], class = cl, tzone = attr(df[[nm]], "tzone"))
+    }
     if (sort && length(by) > 0L) {
       out <- bt_engine_order(out, by = by)
     }
@@ -82,6 +100,27 @@ aggregate <- function(data, by, value = NULL, fun, ..., na.rm = FALSE, sort = TR
   }
 
   out
+}
+
+# Several funs: one aggregate() per fun, columns <value>_<fun> in value-major order (as file mode).
+bt_aggregate_multi <- function(df, by, value, fun, dots, narm, sort) {
+  fun <- as.list(fun)
+  nm <- vapply(seq_along(fun), \(i) {
+    f <- fun[[i]]
+    r <- if (!is.null(names(fun)) && nzchar(names(fun)[i])) names(fun)[i]
+      else if (is.character(f)) f else bt_aggregate_fun_name(NULL, f)
+    if (is.null(r)) paste0("fun", i) else r
+  }, character(1))
+  nm[nm == "length"] <- "n"
+  parts <- lapply(fun, \(f) bt_as_data_frame(do.call(aggregate, c(
+    list(df, by = by, value = value, fun = f), dots, narm, list(sort = sort)))))
+  key <- \(p) do.call(paste, c(unname(p[by]), sep = "\r"))
+  out <- parts[[1L]][by]
+  for (v in value) for (i in seq_along(parts)) {
+    p <- parts[[i]]
+    out[[paste0(v, "_", nm[i])]] <- if (length(by)) p[[v]][match(key(out), key(p))] else p[[v]]
+  }
+  bt_as_data_table(out)
 }
 
 #' Count rows by group

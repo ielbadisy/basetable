@@ -4,7 +4,7 @@
 \alias{firstby}
 \title{First row within each group}
 \usage{
-firstby(data, by, order = NULL)
+firstby(data, by, order = NULL, na.last = TRUE)
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -12,6 +12,9 @@ firstby(data, by, order = NULL)
 \item{by}{Character vector of column names identifying groups or join keys.}
 
 \item{order}{Optional column(s) used to break ties before picking first/last rows.}
+
+\item{na.last}{Where rows with a missing \code{order} value sort. The default
+\code{TRUE} puts them last, so the earliest non-missing \code{order} value is picked.}
 }
 \value{
 One row per group.

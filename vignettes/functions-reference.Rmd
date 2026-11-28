@@ -845,10 +845,10 @@ percentrank(c(10, 20, 20, 30))
 denserank(c(30, 10, 20, 10, 30))
 ```
 
-## Cumulative helpers: `cumcount()`, `cumedist()`, `cumavg()`
+## Cumulative helpers: `rownumber()`, `cumedist()`, `cumavg()`
 
 ```{r}
-cumcount(c("a", "b", "c"))
+rownumber(c("a", "b", "c"))
 cumedist(c("a", "a", "b"))
 cumavg(c(1, 2, 3))
 ```
