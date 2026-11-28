@@ -24,13 +24,13 @@ test_that("pattern-matching helpers", {
   expect_equal(containstext(c("abc", "xyz"), "b"), c(TRUE, FALSE))
   expect_equal(countmatch("aXaXa", "X"), 2L)
   expect_equal(locate("xxabcxx", "abc")[[1]], 3L)
-  expect_equal(unlist(locateall("aXaXa", "X")), c(2L, 4L))
+  expect_equal(unname(locateall("aXaXa", "X")[[1]][, "start"]), c(2L, 4L))
   expect_equal(extract("abc123", "[0-9]+"), "123")
   expect_equal(unlist(extractall("a1b2", "[0-9]")), c("1", "2"))
   expect_equal(extractnum("price: -12.5 usd"), -12.5)
   expect_equal(extractint("value: -42"), -42L)
   expect_equal(extractint("id42x"), 42L)
-  expect_equal(extractbetween("[abc]", "\\[", "\\]"), "abc")
+  expect_equal(extractbetween("[abc]", "\\[", "\\]", fixed = FALSE), "abc")
 })
 
 test_that("replace/remove helpers", {
@@ -59,7 +59,7 @@ test_that("blank/encoding helpers", {
 test_that("string distance and similarity helpers", {
   d <- textdist("cat", c("cat", "bat", "dog"))
   expect_equal(as.integer(d), c(0L, 1L, 3L))
-  expect_equal(similartext("cat", c("bat", "dog")), "bat")
+  expect_equal(nearesttext("cat", c("bat", "dog")), "bat")
 })
 
 test_that("classification predicates", {
