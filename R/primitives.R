@@ -1660,11 +1660,23 @@ isblank <- function(x) bt_is_blank(x)
 removeaccents <- function(x) bt_remove_accents(x)
 #' Normalize Unicode text
 #'
-#' @param x An atomic vector.
+#' Puts text in Unicode normalization form C (composed: `"e"` + combining acute becomes one
+#' character) or D (decomposed), so that strings that look the same compare equal. Base R has no
+#' normalizer, so this uses a built-in canonical composition table covering Latin letters
+#' (Latin-1 Supplement, Latin Extended-A/B and Latin Extended Additional); other characters pass
+#' through unchanged.
 #'
-#' @return A character vector (currently returned unchanged).
+#' @param x An atomic vector.
+#' @param form `"NFC"` (composed, the default) or `"NFD"` (decomposed).
+#'
+#' @return A UTF-8 character vector the same length as `x`.
+#' @examples
+#' x <- c("caf\u00e9", "cafe\u0301")
+#' x[1] == x[2]
+#' normalizeunicode(x)[1] == normalizeunicode(x)[2]
+#' nchar(normalizeunicode(x, "NFD"))
 #' @export
-normalizeunicode <- function(x) x
+normalizeunicode <- function(x, form = c("NFC", "NFD")) bt_normalize_unicode(x, match.arg(form))
 #' Normalize text encoding to UTF-8
 #'
 #' @param x An atomic vector.
