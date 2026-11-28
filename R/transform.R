@@ -2,6 +2,15 @@
 #' @export
 transform <- function(data, ..., .keep = TRUE, by = NULL) {
   dots <- as.list(substitute(list(...)))[-1L]
+  nm <- names(sys.call())
+  # a new column `d`, `da` or `dat` partially matches `data`: take it back as a column
+  if (!"data" %in% nm && any(nzchar(nm) & startsWith("data", nm))) {
+    args <- as.list(sys.call())[-1L]
+    args <- args[!names(args) %in% c(".keep", "by")]
+    i <- match("", names(args))
+    data <- eval(args[[i]], parent.frame())
+    dots <- args[-i]
+  }
   bt_transform(data, dots, env = parent.frame(), keep = .keep, by = by)
 }
 
@@ -37,11 +46,8 @@ bt_transform <- function(data, dots, env, keep = TRUE, by = NULL) {
         value <- eval(dots[[i]], envir = mask, enclos = env)
         out[[g]] <- bt_set_row_names(value, length(idx))
       }
-      value <- vector(typeof(out[[1L]]), nrow(df))
-      for (g in seq_along(groups)) {
-        value[groups[[g]]] <- out[[g]]
-      }
-      df[[nm]] <- value
+      # c() keeps the class (Date, POSIXct, factor) of the per-group results
+      df[[nm]] <- do.call(c, unname(out))[order(unlist(groups))]
       created <- c(created, nm)
     }
   }
