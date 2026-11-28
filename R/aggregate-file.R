@@ -11,7 +11,9 @@
 #' @param value Character vector of numeric column names to aggregate (or
 #'   positions). Defaults to every column not in `by`.
 #' @param fun One or more of `"sum"`, `"mean"`, `"var"`, `"sd"`, `"min"`,
-#'   `"max"`, `"n"`. With several, output columns are named `<value>_<fun>`.
+#'   `"max"`, `"n"` (`"length"` is an alias of `"n"`), or the matching
+#'   functions (`mean`, `list(mean, sd)`). With several, output columns are
+#'   named `<value>_<fun>`.
 #' @param where Optional character vector of simple row filters applied *in the
 #'   same pass* (predicate pushdown), each `"<col> <op> <literal>"` with `op`
 #'   one of `< <= > >= == !=`. String literals may be quoted. All are AND-ed.
@@ -19,6 +21,11 @@
 #' @param delim,quote,comment,header,skip,n_max,na See [btread()].
 #' @param n_threads Worker threads.
 #' @param as Return `"data.frame"` (default) or `"basetable"`.
+#' @param sort Logical; order rows by the `by` columns.
+#' @param col_types Optional named character vector giving the type of `by`
+#'   columns (`"character"`, `"integer"`, `"double"`); others are guessed from
+#'   a row sample. Integer-like keys with leading zeros (`"007"`) are guessed
+#'   as character.
 #'
 #' @return A data.frame: the `by` columns, then one column per
 #'   `value` x `fun`.
@@ -41,7 +48,9 @@ aggregate_from_file <- function(file,
                          n_max = Inf,
                          na = c("NA", ""),
                          n_threads = bt_default_threads(),
-                         as = c("data.frame", "basetable")) {
+                         as = c("data.frame", "basetable"),
+                         sort = FALSE,
+                         col_types = NULL) {
   as <- match.arg(as)
   stopifnot(length(file) == 1L, is.character(file))
   file <- path.expand(file)
@@ -51,7 +60,7 @@ aggregate_from_file <- function(file,
   }
 
   valid <- c("sum", "mean", "var", "sd", "min", "max", "n")
-  fun <- as.character(fun)
+  fun <- bt_file_funs(fun)
   if (!all(fun %in% valid))
     stop("aggregate_from_file: fun must be one of ", paste(valid, collapse = ", "), call. = FALSE)
 
@@ -100,10 +109,13 @@ aggregate_from_file <- function(file,
     }
   }
 
+  kinds <- c(integer = 0L, double = 1L, character = 2L)
   by_kind <- vapply(by_idx, function(j) {
+    if (hdr[j] %in% names(col_types)) return(kinds[[col_types[[hdr[j]]]]])
     col <- peek$sample[[j]]
     col <- col[!is.na(col) & nzchar(col)]
     if (!length(col)) return(2L)                       # all-missing -> string
+    if (any(grepl("^[+-]?0[0-9]", col))) return(2L)    # "007" is a code, not 7
     if (all(grepl("^[+-]?[0-9]+$", col)) &&
         all(abs(suppressWarnings(as.numeric(col))) < 2^31)) 0L
     else if (!anyNA(suppressWarnings(as.numeric(col)))) 1L
@@ -129,11 +141,27 @@ aggregate_from_file <- function(file,
       out[[j]] <- as.integer(out[[j]])
   }
   if (only_n && is.null(value)) names(out)[length(out)] <- "n"
+  if (isTRUE(sort) && nk) {
+    out <- bt_as_data_frame(bt_engine_order(out, by = names(out)[seq_len(nk)]))
+    row.names(out) <- NULL
+  }
 
   if (as == "basetable") {
     out <- bt_as_data_table(out)
   }
   out
+}
+
+# fun as strings, functions or a list of functions -> native reducer names
+bt_file_funs <- function(fun) {
+  if (is.function(fun)) fun <- list(fun)
+  nm <- vapply(as.list(fun), \(f) {
+    r <- if (is.character(f)) f else bt_aggregate_fun_name(NULL, f)
+    if (is.null(r)) stop("aggregate: file mode supports only sum, mean, var, sd, min, max, ",
+                         "length/n", call. = FALSE)
+    r
+  }, character(1))
+  replace(nm, nm == "length", "n")
 }
 
 #' Count rows per group straight off a delimited file
@@ -151,11 +179,11 @@ aggregate_from_file <- function(file,
 count_from_file <- function(file, by, where = NULL, delim = NULL, quote = "\"",
                      comment = "", header = TRUE, skip = 0, n_max = Inf,
                      na = c("NA", ""), n_threads = bt_default_threads(),
-                     as = c("data.frame", "basetable")) {
+                     as = c("data.frame", "basetable"), col_types = NULL) {
   aggregate_from_file(file, by = by, value = NULL, fun = "n", where = where,
                na.rm = TRUE, delim = delim, quote = quote, comment = comment,
                header = header, skip = skip, n_max = n_max, na = na,
-               n_threads = n_threads, as = match.arg(as))
+               n_threads = n_threads, as = match.arg(as), col_types = col_types)
 }
 
 #' Distinct key combinations straight off a delimited file
