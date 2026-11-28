@@ -191,6 +191,9 @@ void run_range(const Job& J, size_t r0, size_t r1, Table& T) {
   for (size_t r = r0; r < r1; ++r) {
     const char* row = J.data + J.idx->starts[r];
     size_t len = J.idx->starts[r + 1] - J.idx->starts[r];
+    // unquoted fields are staged in `scratch` and kept as pointers until the row is
+    // done, so it must never reallocate mid-row: its output is at most `len` bytes
+    scratch.reserve(len);
     RowReader rr(row, len, *J.opt, &scratch, J.idx->any_quote);
     std::fill(fok.begin(), fok.end(), 0);
     for (int c = 0; c <= maxfield; ++c) {
