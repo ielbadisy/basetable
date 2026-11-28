@@ -167,13 +167,25 @@ cleannames <- function(data) {
 #' Repair column names
 #'
 #' @param data A data.frame.
-#' @param method Cleaning strategy to apply to names.
+#' @param method Cleaning strategy to apply to names: `"universal"` (the default) makes names
+#'   syntactic and unique as [cleannames()] does (lower case, `_` separators); `"unique"` only
+#'   fills empty names with `x` and suffixes repeats (`_1`, `_2`), leaving the rest as is;
+#'   `"minimal"` leaves the names unchanged.
 #'
 #' @return `data` with repaired column names.
+#' @examples
+#' d <- data.frame(1, 2, 3)
+#' names(d) <- c("Subject ID", "Subject ID", "")
+#' names(repairnames(d))
+#' names(repairnames(d, "unique"))
 #' @export
-repairnames <- function(data, method = c("unique", "universal", "minimal")) {
+repairnames <- function(data, method = c("universal", "unique", "minimal")) {
   df <- bt_as_data_frame(data)
-  names(df) <- bt_clean_names(names(df), method = match.arg(method))
+  nms <- names(df)
+  names(df) <- switch(match.arg(method),
+    universal = bt_clean_names(nms, "universal"),
+    unique = { nms[is.na(nms) | !nzchar(nms)] <- "x"; make.unique(nms, sep = "_") },
+    minimal = nms)
   bt_as_data_table(df)
 }
 

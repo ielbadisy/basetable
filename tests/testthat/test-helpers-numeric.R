@@ -216,7 +216,8 @@ test_that("commonnames finds shared column names", {
 test_that("name-cleaning helpers", {
   df <- data.frame(`a b` = 1, check.names = FALSE)
   expect_equal(names(cleannames(df)), "a_b")
-  expect_equal(names(repairnames(df, method = "unique")), "a_b")
+  expect_equal(names(repairnames(df)), "a_b")
+  expect_equal(names(repairnames(df, method = "unique")), "a b")
 
   messy <- data.frame(`First Name` = 1, `2nd_col` = 2, check.names = FALSE)
   expect_equal(names(cleannames(messy)), c("first_name", "x2nd_col"))

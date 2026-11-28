@@ -4,16 +4,25 @@
 \alias{repairnames}
 \title{Repair column names}
 \usage{
-repairnames(data, method = c("unique", "universal", "minimal"))
+repairnames(data, method = c("universal", "unique", "minimal"))
 }
 \arguments{
 \item{data}{A data.frame.}
 
-\item{method}{Cleaning strategy to apply to names.}
+\item{method}{Cleaning strategy to apply to names: \code{"universal"} (the default) makes names
+syntactic and unique as \code{\link[=cleannames]{cleannames()}} does (lower case, \verb{_} separators); \code{"unique"} only
+fills empty names with \code{x} and suffixes repeats (\verb{_1}, \verb{_2}), leaving the rest as is;
+\code{"minimal"} leaves the names unchanged.}
 }
 \value{
 \code{data} with repaired column names.
 }
 \description{
 Repair column names
+}
+\examples{
+d <- data.frame(1, 2, 3)
+names(d) <- c("Subject ID", "Subject ID", "")
+names(repairnames(d))
+names(repairnames(d, "unique"))
 }
