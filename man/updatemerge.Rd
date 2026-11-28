@@ -4,18 +4,30 @@
 \alias{updatemerge}
 \title{Update rows from another table}
 \usage{
-updatemerge(x, y, by, cols = NULL)
+updatemerge(x, y, by, cols = NULL, na.rm = TRUE, na_matches = c("na", "never"))
 }
 \arguments{
 \item{x, y}{Data frames or data tables.}
 
-\item{by}{Character vector of key columns.}
+\item{by}{Character vector of key columns. Keys must be unique in \code{y}.}
 
 \item{cols}{Optional columns to update.}
+
+\item{na.rm}{If \code{TRUE} (the default), a missing value in \code{y} leaves the
+value in \code{x} unchanged; if \code{FALSE}, it overwrites it.}
+
+\item{na_matches}{How missing key values match: \code{"na"} (the default) lets
+\code{NA} match \code{NA}, \code{"never"} leaves rows with a missing key untouched.}
 }
 \value{
 A basetable with selected columns updated from \code{y}.
 }
 \description{
 Update matching rows in \code{x} from \code{y}.
+}
+\examples{
+x <- data.frame(id = 1:3, v = c(1, 2, 3))
+y <- data.frame(id = c(1, 2), v = c(10, NA))
+updatemerge(x, y, by = "id")                # NA in y keeps x's value
+updatemerge(x, y, by = "id", na.rm = FALSE) # NA in y overwrites
 }

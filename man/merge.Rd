@@ -13,7 +13,8 @@ merge(
   all.y = all,
   sort = FALSE,
   suffixes = c(".x", ".y"),
-  ...
+  ...,
+  na_matches = c("na", "never")
 )
 }
 \arguments{
@@ -28,8 +29,13 @@ merge(
 \item{suffixes}{Suffixes used for overlapping column names.}
 
 \item{...}{Arguments of \code{\link[base:merge]{base::merge()}} only (\code{by.x}, \code{by.y},
-\code{incomparables}, \code{no.dups}, ...). When any is given, the whole call is
-passed to \code{\link[base:merge]{base::merge()}} and its result is returned.}
+\code{incomparables}, \code{no.dups}, ...). \code{by.x} and \code{by.y} alone (as character
+vectors) stay on the basetable path; any other base argument sends the
+whole call to \code{\link[base:merge]{base::merge()}} and its result is returned.}
+
+\item{na_matches}{How missing key values match. \code{"na"} (the default, as in
+\code{\link[base:merge]{base::merge()}}) lets \code{NA} match \code{NA}; \code{"never"} makes a row with any
+missing key match nothing (it is still kept by \code{all.x}/\code{all.y}).}
 }
 \value{
 A basetable containing the merged rows.
@@ -40,12 +46,21 @@ Merge two tables using shared keys.
 \details{
 basetable's \code{merge()} masks \code{\link[base:merge]{base::merge()}} when the package is
 attached. Calls that use only the arguments above keep basetable's
-behaviour (\code{sort = FALSE} by default, a basetable result). Calls with
+behaviour (\code{sort = FALSE} by default, a basetable result). With \code{by.x}
+and \code{by.y}, the key columns take the names used in \code{x}. Calls with other
 base-only arguments go to \code{\link[base:merge]{base::merge()}}, so base code keeps working.
+
+With no common column and no \code{by}, \code{merge()} errors; use \code{\link[=crossmerge]{crossmerge()}}
+for a Cartesian product. Key columns must have compatible types (numbers
+with numbers, text or factors with text or factors).
 }
 \examples{
 a <- data.frame(id = 1:3, u = c("x", "y", "z"))
 b <- data.frame(id = c(2, 3, 4), v = c(10, 20, 30))
 merge(a, b, by = "id")
-merge(a, b, by.x = "id", by.y = "id", all = TRUE) # base::merge()
+merge(a, b, by.x = "id", by.y = "id", all = TRUE)
+merge(a, b, by = "id", no.dups = TRUE) # base::merge()
+d <- data.frame(id = c(1, NA), w = 1:2)
+merge(d, d, by = "id")                       # NA matches NA, as in base
+merge(d, d, by = "id", na_matches = "never") # NA keys never match
 }

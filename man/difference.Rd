@@ -2,18 +2,26 @@
 % Please edit documentation in R/primitives.R
 \name{difference}
 \alias{difference}
-\title{Lagged difference}
+\title{Lagged difference, or row difference of two tables}
 \usage{
-difference(x, lag = 1L)
+difference(x, lag = 1L, by = NULL)
 }
 \arguments{
-\item{x}{An atomic vector.}
+\item{x}{An atomic vector, or a data frame.}
 
-\item{lag}{Lag used for the difference.}
+\item{lag}{Lag used for the difference; a data frame \code{y} when \code{x} is one.}
+
+\item{by}{With data frames, key columns passed to \code{\link[=diffrows]{diffrows()}}.}
 }
 \value{
-A numeric vector of differences.
+A numeric vector of differences, or a basetable of rows.
 }
 \description{
-Lagged difference
+With a vector, the lagged difference \code{x[i] - x[i - lag]}, padded with \code{NA}.
+With a data frame, the rows of \code{x} absent from a second table: then the
+second argument is that table and the call is \code{\link[=diffrows]{diffrows()}}.
+}
+\examples{
+difference(c(1, 3, 6))
+difference(data.frame(id = 1:3), data.frame(id = 2))
 }

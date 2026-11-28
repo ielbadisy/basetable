@@ -16,8 +16,20 @@ overlapmerge(x, y, startx, endx, starty, endy, by = NULL)
 \item{by}{Optional character vector of exact-match grouping columns.}
 }
 \value{
-A basetable containing the overlap matches.
+A basetable with the columns of \code{x} followed by the non-key columns
+of \code{y}; a \code{y} column whose name is already in \code{x} gets a \code{.y}
+suffix, as in \code{\link[=rollingmerge]{rollingmerge()}}.
 }
 \description{
 Join tables by overlapping interval ranges.
+}
+\details{
+This is a left join: every row of \code{x} is kept, once per overlapping
+\code{y} interval, and with \code{NA} in the \code{y} columns when none overlaps.
+Intervals are closed, so touching endpoints overlap.
+}
+\examples{
+x <- data.frame(id = 1, s = 1, e = 5)
+y <- data.frame(id = 1, s = c(2, 7), e = c(3, 9))
+overlapmerge(x, y, "s", "e", "s", "e", by = "id")
 }

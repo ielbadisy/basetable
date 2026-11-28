@@ -13,8 +13,8 @@ test_that("merge() with base-only arguments is base::merge()", {
   a <- data.frame(k = c(3, 1, 2), u = c("c", "a", "b"))
   b <- data.frame(key = c(1, 2, 4), v = c(10, 20, 40))
   expect_identical(
-    merge(a, b, by.x = "k", by.y = "key", all = TRUE),
-    base::merge(a, b, by.x = "k", by.y = "key", all = TRUE)
+    merge(a, b, by.x = "k", by.y = "key", all = TRUE, incomparables = NA),
+    base::merge(a, b, by.x = "k", by.y = "key", all = TRUE, incomparables = NA)
   )
   bb <- data.frame(k = c(1, 2, 4), v = c(10, 20, 40))
   expect_identical(
