@@ -14,7 +14,8 @@ endswith(x, pattern, fixed = FALSE)
 \item{fixed}{Use fixed (non-regex) matching instead of regular expressions.}
 }
 \value{
-A logical vector.
+A logical vector. A regex \code{pattern} is anchored as a whole
+(\verb{(?:pattern)$}), so every alternative of \code{"a|b"} must end the string.
 }
 \description{
 Test whether strings end with a pattern

@@ -367,13 +367,22 @@ orderrows <- function(data, by, decreasing = FALSE, na.last = TRUE) {
   bt_engine_order(data, by = by, decreasing = decreasing, na.last = na.last)
 }
 
-#' Reverse row order
+#' Reverse row order, or reverse strings
 #'
-#' @param data A data.frame.
+#' @param data A data.frame, or a character vector.
 #'
-#' @return `data` with rows in reverse order.
+#' @return For a data.frame, `data` with rows in reverse order. For a
+#'   character vector, each string reversed character by character (`NA` stays
+#'   `NA`); previously a character vector was turned into a one-column
+#'   basetable with its rows reversed.
+#' @examples
+#' reverse(c("abc", "de"))
 #' @export
 reverse <- function(data) {
+  if (is.character(data)) {
+    return(vapply(enc2utf8(data), \(s) if (is.na(s)) NA_character_ else intToUtf8(rev(utf8ToInt(s))),
+                  character(1), USE.NAMES = FALSE))
+  }
   df <- bt_as_data_frame(data)
   rows <- if (nrow(df) == 0L) integer() else rev(seq_len(nrow(df)))
   bt_engine_subset(df, rows = rows)
@@ -1449,13 +1458,14 @@ containstext <- function(x, pattern, fixed = FALSE) grepl(pattern, x, fixed = fi
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
 #'
-#' @return A logical vector.
+#' @return A logical vector. A regex `pattern` is anchored as a whole
+#'   (`^(?:pattern)$`), so alternatives such as `"a|b"` must match the full string.
 #' @export
 matchestext <- function(x, pattern, fixed = FALSE) {
   if (fixed) {
     return(!is.na(x) & x == pattern)
   }
-  grepl(paste0("^", pattern, "$"), x)
+  grepl(paste0("^(?:", pattern, ")$"), x)
 }
 #' Test whether strings start with a pattern
 #'
@@ -1463,13 +1473,14 @@ matchestext <- function(x, pattern, fixed = FALSE) {
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
 #'
-#' @return A logical vector.
+#' @return A logical vector. A regex `pattern` is anchored as a whole
+#'   (`^(?:pattern)`), so every alternative of `"a|b"` must start the string.
 #' @export
 startswith <- function(x, pattern, fixed = FALSE) {
   if (fixed) {
     return(startsWith(x, pattern))
   }
-  grepl(paste0("^", pattern), x)
+  grepl(paste0("^(?:", pattern, ")"), x)
 }
 #' Test whether strings end with a pattern
 #'
@@ -1477,50 +1488,80 @@ startswith <- function(x, pattern, fixed = FALSE) {
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
 #'
-#' @return A logical vector.
+#' @return A logical vector. A regex `pattern` is anchored as a whole
+#'   (`(?:pattern)$`), so every alternative of `"a|b"` must end the string.
 #' @export
 endswith <- function(x, pattern, fixed = FALSE) {
   if (fixed) {
     return(endsWith(x, pattern))
   }
-  grepl(paste0(pattern, "$"), x)
+  grepl(paste0("(?:", pattern, ")$"), x)
 }
 #' Count pattern matches per string
 #'
 #' @param x An atomic vector.
-#' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
+#' @param pattern A regular expression (or fixed string when `fixed = TRUE`). Several
+#'   patterns are recycled element-wise against `x`.
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
 #'
-#' @return An integer vector.
+#' @return An integer vector of length `max(length(x), length(pattern))`.
+#' @examples
+#' countmatch("a,b;c", c(",", ";"))
 #' @export
-countmatch <- function(x, pattern, fixed = FALSE) lengths(regmatches(x, gregexpr(pattern, x, fixed = fixed)))
+countmatch <- function(x, pattern, fixed = FALSE) {
+  if (length(pattern) == 1L) return(lengths(regmatches(x, gregexpr(pattern, x, fixed = fixed))))
+  n <- max(length(x), length(pattern))
+  as.integer(mapply(\(s, p) countmatch(s, p, fixed), rep_len(as.character(x), n), rep_len(pattern, n),
+                    USE.NAMES = FALSE))
+}
+# regexpr()/gregexpr() output -> start/end matrix (NA where nothing matched)
+.bt_startend <- function(m) {
+  s <- as.integer(m)
+  s[s < 0L] <- NA_integer_
+  cbind(start = s, end = s + attr(m, "match.length") - 1L)
+}
 #' Position of the first pattern match
 #'
 #' @param x An atomic vector.
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
 #'
-#' @return An integer vector of match positions (see [regexpr()]).
+#' @return An integer matrix with one row per element of `x` and columns
+#'   `start` and `end` (`NA` when there is no match). Previously the raw
+#'   [regexpr()] result.
+#' @examples
+#' locate(c("xab", "z"), "ab")
 #' @export
-locate <- function(x, pattern, fixed = FALSE) regexpr(pattern, x, fixed = fixed)
+locate <- function(x, pattern, fixed = FALSE) .bt_startend(regexpr(pattern, x, fixed = fixed))
 #' Positions of all pattern matches
 #'
 #' @param x An atomic vector.
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
 #'
-#' @return A list of match positions (see [gregexpr()]).
+#' @return A list with one integer matrix per element of `x`, columns `start`
+#'   and `end`, one row per match (zero rows when there is no match).
+#'   Previously the raw [gregexpr()] result.
 #' @export
-locateall <- function(x, pattern, fixed = FALSE) gregexpr(pattern, x, fixed = fixed)
+locateall <- function(x, pattern, fixed = FALSE) {
+  lapply(gregexpr(pattern, x, fixed = fixed), \(m) {
+    r <- .bt_startend(m)
+    if (identical(as.integer(m), -1L)) r[0L, , drop = FALSE] else r
+  })
+}
 #' Extract the first pattern match
 #'
 #' @param x An atomic vector.
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
-#' @param ... Additional arguments (unused, or passed through depending on the function).
+#' @param ... Passed to [regexpr()] (e.g. `fixed`, `perl`, `ignore.case`).
 #'
-#' @return A character vector of matches.
+#' @return A character vector the same length as `x`, `NA` where there is no
+#'   match. Previously non-matches were dropped, so the result could be shorter.
 #' @export
-extract <- function(x, pattern, ...) regmatches(x, regexpr(pattern, x, ...))
+extract <- function(x, pattern, ...) {
+  se <- .bt_startend(regexpr(pattern, x, ...))
+  substring(as.character(x), se[, "start"], se[, "end"])
+}
 #' Extract all pattern matches
 #'
 #' @param x An atomic vector.
@@ -1532,11 +1573,21 @@ extract <- function(x, pattern, ...) regmatches(x, regexpr(pattern, x, ...))
 extractall <- function(x, pattern, ...) regmatches(x, gregexpr(pattern, x, ...))
 #' Extract a numeric value from text
 #'
-#' @param x An atomic vector.
+#' Returns the first number in each string (an optional leading `-`, digits,
+#' and an optional decimal part). Digits separated by other text are not glued
+#' together, and thousands separators are not recognised.
 #'
-#' @return A numeric vector.
+#' @param x An atomic vector.
+#' @param decimal Decimal mark, `"."` or `","`.
+#'
+#' @return A numeric vector, `NA` where `x` holds no number.
+#' @examples
+#' extractnum(c("2 x 500 mg", "1,5 g"), decimal = ",")
 #' @export
-extractnum <- function(x) as.numeric(gsub("[^0-9.-]+", "", x))
+extractnum <- function(x, decimal = ".") {
+  num <- extract(x, paste0("-?([0-9]+([", decimal, "][0-9]+)?|[", decimal, "][0-9]+)"))
+  as.numeric(sub(decimal, ".", num, fixed = TRUE))
+}
 #' Extract an integer value from text
 #'
 #' @param x An atomic vector.
@@ -1549,20 +1600,35 @@ extractint <- function(x) as.integer(gsub("[^0-9-]+", "", x))
 #' @param x An atomic vector.
 #' @param left Left marker.
 #' @param right Right marker.
+#' @param fixed Treat `left` and `right` as literal strings (the default);
+#'   `FALSE` reads them as regular expressions.
 #'
-#' @return A character vector.
+#' @return A character vector: the text between the first `left` and the next
+#'   `right`, `NA` when the markers are not found.
+#' @examples
+#' extractbetween("dose (5 mg) daily", "(", ")")
 #' @export
-extractbetween <- function(x, left, right) sub(paste0(".*", left, "(.*)", right, ".*"), "\\1", x)
+extractbetween <- function(x, left, right, fixed = TRUE) {
+  if (fixed) {
+    esc <- \(s) gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", s)
+    left <- esc(left); right <- esc(right)
+  }
+  m <- regmatches(x, regexec(paste0(left, "(.*?)", right), x, perl = TRUE))
+  vapply(m, \(z) if (length(z)) z[2L] else NA_character_, character(1))
+}
 #' Replace a pattern with replacement text
 #'
 #' @param x An atomic vector.
 #' @param pattern A regular expression (or fixed string when `fixed = TRUE`).
 #' @param replacement Replacement text.
 #' @param fixed Use fixed (non-regex) matching instead of regular expressions.
+#' @param all Replace every match (the default); `FALSE` replaces the first only.
 #'
 #' @return A character vector.
 #' @export
-replacetext <- function(x, pattern, replacement, fixed = FALSE) gsub(pattern, replacement, x, fixed = fixed)
+replacetext <- function(x, pattern, replacement, fixed = FALSE, all = TRUE) {
+  (if (all) gsub else sub)(pattern, replacement, x, fixed = fixed)
+}
 
 #' Recode values by lookup (alias)
 #'
@@ -1677,9 +1743,13 @@ normalizeencoding <- function(x) enc2utf8(x)
 #' Like [removeaccents()], but also romanises the Greek and Cyrillic blocks
 #' (the Greek and Cyrillic spellings of `"Athena"` and `"Moskva"` fold to those
 #' ASCII forms), following ICU's
-#' `Any-Latin; Latin-ASCII` mapping. Other non-Latin scripts (Han, Kana,
-#' Arabic, Hebrew, Devanagari, Thai, ...) are left unchanged rather than
-#' guessed at. No Unicode library dependency.
+#' `Any-Latin; Latin-ASCII` mapping. It also maps common non-letter symbols
+#' to ASCII: the micro sign (U+00B5) to `"u"` (so a dose in micrograms reads `"ug"`), Arabic-Indic
+#' and Persian digits to `0-9`, superscript digits, typographic quotes,
+#' dashes, the ellipsis, the multiplication sign and non-breaking spaces.
+#' Other non-Latin scripts (Han, Kana, Arabic letters, Hebrew, Devanagari,
+#' Thai, ...) are left unchanged rather than guessed at. [removeaccents()]
+#' only folds Latin diacritics. No Unicode library dependency.
 #'
 #' @param x An atomic vector.
 #'
@@ -1701,22 +1771,48 @@ transliterate <- function(x) bt_transliterate(x)
 #' @return A numeric distance matrix (see [utils::adist()]).
 #' @export
 textdist <- function(x, y) utils::adist(x, y)
+# index and edit distance of the nearest choice for each x
+.bt_nearest <- function(x, choices) {
+  d <- textdist(x, choices)
+  i <- max.col(-d, ties.method = "first")
+  list(i = i, d = d[cbind(seq_along(i), i)])
+}
 #' Nearest string match
 #'
 #' @param x An atomic vector.
 #' @param choices Candidate strings to match against.
+#' @param maxdist Largest edit distance accepted; farther matches give `NA`.
 #'
-#' @return A character vector of nearest matches.
+#' @return A character vector of nearest matches (ties go to the first choice).
+#' @seealso [similartext()] for the similarity score of that match.
+#' @examples
+#' nearesttext(c("paracetamol", "zzz"), c("paracetamol", "ibuprofen"), maxdist = 3)
 #' @export
-nearesttext <- function(x, choices) choices[max.col(-textdist(x, choices), ties.method = "first")]
-#' Nearest string match (alias)
+nearesttext <- function(x, choices, maxdist = Inf) {
+  nn <- .bt_nearest(x, choices)
+  out <- choices[nn$i]
+  out[which(nn$d > maxdist)] <- NA
+  out
+}
+#' Similarity to the nearest string match
 #'
 #' @param x An atomic vector.
 #' @param choices Candidate strings to match against.
+#' @param maxdist Largest edit distance accepted; farther matches give `NA`.
 #'
-#' @return See [nearesttext()].
+#' @return A numeric vector in `[0, 1]`: `1 - d / max(nchar(x), nchar(match))`,
+#'   where `d` is the edit distance to the match [nearesttext()] returns (1 is
+#'   identical). Previously `similartext()` was an alias of [nearesttext()] and
+#'   returned the match itself.
+#' @examples
+#' similartext(c("cat", "dog"), c("bat", "dog"))
 #' @export
-similartext <- function(x, choices) nearesttext(x, choices)
+similartext <- function(x, choices, maxdist = Inf) {
+  nn <- .bt_nearest(x, choices)
+  s <- 1 - nn$d / pmax(nchar(x), nchar(choices[nn$i]), 1L)
+  s[which(nn$d > maxdist)] <- NA
+  s
+}
 #' Test for alphabetic-only strings
 #'
 #' @param x An atomic vector.
@@ -1756,9 +1852,10 @@ isemail <- function(x) grepl("^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$",
 #'
 #' @param x An atomic vector.
 #'
-#' @return A logical vector.
+#' @return A logical vector: `TRUE` for strings starting with `http://`,
+#'   `https://`, `ftp://` or a scheme-less `www.`.
 #' @export
-isurl <- function(x) grepl("^(https?|ftp)://", x)
+isurl <- function(x) grepl("^((https?|ftp)://|www\\.)[^[:space:]]", x)
 #' Recode values by lookup (alias)
 #'
 #' @param x An atomic vector.

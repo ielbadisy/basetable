@@ -11,10 +11,11 @@ extract(x, pattern, ...)
 
 \item{pattern}{A regular expression (or fixed string when \code{fixed = TRUE}).}
 
-\item{...}{Additional arguments (unused, or passed through depending on the function).}
+\item{...}{Passed to \code{\link[=regexpr]{regexpr()}} (e.g. \code{fixed}, \code{perl}, \code{ignore.case}).}
 }
 \value{
-A character vector of matches.
+A character vector the same length as \code{x}, \code{NA} where there is no
+match. Previously non-matches were dropped, so the result could be shorter.
 }
 \description{
 Extract the first pattern match

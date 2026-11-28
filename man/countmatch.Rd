@@ -9,13 +9,17 @@ countmatch(x, pattern, fixed = FALSE)
 \arguments{
 \item{x}{An atomic vector.}
 
-\item{pattern}{A regular expression (or fixed string when \code{fixed = TRUE}).}
+\item{pattern}{A regular expression (or fixed string when \code{fixed = TRUE}). Several
+patterns are recycled element-wise against \code{x}.}
 
 \item{fixed}{Use fixed (non-regex) matching instead of regular expressions.}
 }
 \value{
-An integer vector.
+An integer vector of length \code{max(length(x), length(pattern))}.
 }
 \description{
 Count pattern matches per string
+}
+\examples{
+countmatch("a,b;c", c(",", ";"))
 }

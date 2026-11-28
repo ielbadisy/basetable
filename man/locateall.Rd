@@ -14,7 +14,9 @@ locateall(x, pattern, fixed = FALSE)
 \item{fixed}{Use fixed (non-regex) matching instead of regular expressions.}
 }
 \value{
-A list of match positions (see \code{\link[=gregexpr]{gregexpr()}}).
+A list with one integer matrix per element of \code{x}, columns \code{start}
+and \code{end}, one row per match (zero rows when there is no match).
+Previously the raw \code{\link[=gregexpr]{gregexpr()}} result.
 }
 \description{
 Positions of all pattern matches
