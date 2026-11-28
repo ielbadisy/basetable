@@ -2181,7 +2181,7 @@ parsenum <- function(x, decimal = ".", grouping = if (decimal == ",") "." else "
 parselogical <- function(x, na = character(), strict = FALSE, true = c("true", "t", "1"),
                          false = c("false", "f", "0")) {
   x[x %in% na] <- NA
-  map <- setNames(rep(c(TRUE, FALSE), c(length(true), length(false))), tolower(c(true, false)))
+  map <- stats::setNames(rep(c(TRUE, FALSE), c(length(true), length(false))), tolower(c(true, false)))
   out <- unname(map[tolower(trimws(x))])
   if (strict && any(!is.na(x) & is.na(out))) stop("Parse failure.", call. = FALSE)
   out
