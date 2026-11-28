@@ -14,7 +14,9 @@ cardinality(data, cols, prop = FALSE)
 \item{prop}{Return the proportion of distinct values instead of the count.}
 }
 \value{
-A named numeric vector.
+A named numeric vector of distinct non-missing value counts (\code{NA} is
+not counted as a value, as in \code{\link[=uniques]{uniques()}}); with \code{prop = TRUE}, that count
+divided by the number of rows.
 }
 \description{
 Distinct-value count (or proportion) per column

@@ -55,13 +55,16 @@ uniques <- function(data) {
 #' @param cols Character vector of column names.
 #' @param prop Return the proportion of distinct values instead of the count.
 #'
-#' @return A named numeric vector.
+#' @return A named numeric vector of distinct non-missing value counts (`NA` is
+#'   not counted as a value, as in [uniques()]); with `prop = TRUE`, that count
+#'   divided by the number of rows.
 #' @export
 cardinality <- function(data, cols, prop = FALSE) {
   df <- bt_as_data_frame(data)
   cols <- bt_resolve_cols(df, cols)
   out <- vapply(cols, function(nm) {
-    n <- bt_distinct_n(df[[nm]])
+    x <- df[[nm]]
+    n <- bt_distinct_n(x[!is.na(x)])
     if (prop) n / nrow(df) else n
   }, numeric(1))
   stats::setNames(out, cols)
@@ -1037,15 +1040,28 @@ applyby <- function(data, by, fun, ..., bind = FALSE, id = ".group") {
 #' @param x An atomic vector.
 #' @param y An atomic vector, data.frame, or basetable, depending on the function.
 #' @param by Character vector of column names identifying groups or join keys.
+#' @param by.x,by.y Key columns of `x` and `y` when their names differ, as in
+#'   [merge()]; both default to `by`.
 #'
 #' @return Rows of `x` whose key is not present in `y`.
+#' @examples
+#' a <- data.frame(id = 1:3); b <- data.frame(key = 2:4)
+#' unmatchedkeys(a, b, by.x = "id", by.y = "key")
 #' @export
-unmatchedkeys <- function(x, y, by) {
-  x_dt <- bt_as_data_frame(x)
-  y_dt <- bt_as_data_frame(y)
-  by <- bt_resolve_cols(x_dt, by)
-  bt_resolve_cols(y_dt, by)
-  antimerge(x_dt, y_dt, by = by)
+unmatchedkeys <- function(x, y, by, by.x = by, by.y = by) {
+  k <- bt_keys_xy(x, y, by.x, by.y)
+  antimerge(k$x, k$y, by = k$by)
+}
+
+# x and y keyed on by.x: y reduced to its by.y columns, renamed to by.x
+bt_keys_xy <- function(x, y, by.x, by.y) {
+  x <- bt_as_data_frame(x)
+  y <- bt_as_data_frame(y)
+  by.x <- bt_resolve_cols(x, by.x)
+  y <- y[bt_resolve_cols(y, by.y)]
+  if (length(by.x) != length(y)) stop("`by.x` and `by.y` must have the same length.", call. = FALSE)
+  names(y) <- by.x
+  list(x = x, y = y, by = by.x)
 }
 
 #' Rows of `x` whose key is present in `y`
@@ -1053,15 +1069,14 @@ unmatchedkeys <- function(x, y, by) {
 #' @param x An atomic vector.
 #' @param y An atomic vector, data.frame, or basetable, depending on the function.
 #' @param by Character vector of column names identifying groups or join keys.
+#' @param by.x,by.y Key columns of `x` and `y` when their names differ, as in
+#'   [merge()]; both default to `by`.
 #'
 #' @return Rows of `x` whose key is present in `y`.
 #' @export
-matchedkeys <- function(x, y, by) {
-  x_dt <- bt_as_data_frame(x)
-  y_dt <- bt_as_data_frame(y)
-  by <- bt_resolve_cols(x_dt, by)
-  bt_resolve_cols(y_dt, by)
-  semimerge(x_dt, y_dt, by = by)
+matchedkeys <- function(x, y, by, by.x = by, by.y = by) {
+  k <- bt_keys_xy(x, y, by.x, by.y)
+  semimerge(k$x, k$y, by = k$by)
 }
 
 #' Cardinality of a join key relationship
@@ -1073,16 +1088,15 @@ matchedkeys <- function(x, y, by) {
 #' @param x An atomic vector.
 #' @param y An atomic vector, data.frame, or basetable, depending on the function.
 #' @param by Character vector of column names identifying groups or join keys.
+#' @param by.x,by.y Key columns of `x` and `y` when their names differ, as in
+#'   [merge()]; both default to `by`.
 #'
 #' @return One of `"one-to-one"`, `"one-to-many"`, `"many-to-one"`, `"many-to-many"`.
 #' @export
-joinrelationship <- function(x, y, by) {
-  x_dt <- bt_as_data_frame(x)
-  y_dt <- bt_as_data_frame(y)
-  by <- bt_resolve_cols(x_dt, by)
-  bt_resolve_cols(y_dt, by)
-  x_dup <- any(duplicated(x_dt[, by, drop = FALSE]))
-  y_dup <- any(duplicated(y_dt[, by, drop = FALSE]))
+joinrelationship <- function(x, y, by, by.x = by, by.y = by) {
+  k <- bt_keys_xy(x, y, by.x, by.y)
+  x_dup <- any(duplicated(k$x[k$by]))
+  y_dup <- any(duplicated(k$y))
   if (!x_dup && !y_dup) "one-to-one" else if (!x_dup && y_dup) "one-to-many" else if (x_dup && !y_dup) "many-to-one" else "many-to-many"
 }
 

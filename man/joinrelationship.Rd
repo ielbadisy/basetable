@@ -4,7 +4,7 @@
 \alias{joinrelationship}
 \title{Cardinality of a join key relationship}
 \usage{
-joinrelationship(x, y, by)
+joinrelationship(x, y, by, by.x = by, by.y = by)
 }
 \arguments{
 \item{x}{An atomic vector.}
@@ -12,6 +12,9 @@ joinrelationship(x, y, by)
 \item{y}{An atomic vector, data.frame, or basetable, depending on the function.}
 
 \item{by}{Character vector of column names identifying groups or join keys.}
+
+\item{by.x, by.y}{Key columns of \code{x} and \code{y} when their names differ, as in
+\code{\link[=merge]{merge()}}; both default to \code{by}.}
 }
 \value{
 One of \code{"one-to-one"}, \code{"one-to-many"}, \code{"many-to-one"}, \code{"many-to-many"}.

@@ -4,12 +4,16 @@
 \alias{antimerge}
 \title{Anti-join two tables}
 \usage{
-antimerge(x, y, by)
+antimerge(x, y, by, na_matches = c("na", "never"))
 }
 \arguments{
 \item{x, y}{Data frames or data tables to compare.}
 
 \item{by}{Character vector of join columns.}
+
+\item{na_matches}{How missing key values match, as in \code{\link[=merge]{merge()}}: \code{"na"} (the
+default) lets \code{NA} match \code{NA}; \code{"never"} makes a row of \code{x} with any
+missing key match nothing.}
 }
 \value{
 A basetable containing rows from \code{x} without matches in \code{y}.

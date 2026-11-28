@@ -66,6 +66,7 @@ struct Accum {
   // sq/mu: Welford on x - k, k = first value of the group (see AggState in bt_engine.cpp)
   std::vector<double> sum, sq, mu, k, cnt, mn, mx;
   std::vector<char>   bad;      // ng*nv : group had NA value and !na_rm
+  std::vector<double> rows;     // ng : rows in the group, NA values included ("n")
 };
 
 struct Table {
@@ -98,6 +99,7 @@ struct Table {
     if (need_mn)  a.mn.resize(a.mn.size() + nv,  std::numeric_limits<double>::infinity());
     if (need_mx)  a.mx.resize(a.mx.size() + nv, -std::numeric_limits<double>::infinity());
     a.bad.resize(a.bad.size() + nv, 0);
+    a.rows.push_back(0.0);
   }
   int find_or_add_num(int64_t k) {
     uint64_t hash = (uint64_t) k * 1099511628211ULL; hash ^= hash >> 29;
@@ -272,6 +274,7 @@ void run_range(const Job& J, size_t r0, size_t r1, Table& T) {
       g = T.find_or_add(fnv1a(blob.data(), blob.size()), blob);
     }
 
+    T.a.rows[g] += 1.0;
     // accumulate values
     if (!J.need_value) {
       for (int v = 0; v < nv; ++v)
@@ -406,6 +409,7 @@ extern "C" SEXP bt_agg_(SEXP s_path, SEXP s_delim, SEXP s_quote, SEXP s_comment,
     for (size_t gi = 0; gi < lng; ++gi) {
       int g = numkey ? G.find_or_add_num(L.nkey[gi])
                      : G.find_or_add(fnv1a(L.blob[gi].data(), L.blob[gi].size()), L.blob[gi]);
+      G.a.rows[g] += L.a.rows[gi];
       for (int v = 0; v < nv; ++v) {
         size_t o = (size_t) g * nv + v, lo = gi * nv + v;
         G.a.sum[o] += L.a.sum[lo];
@@ -491,7 +495,7 @@ extern "C" SEXP bt_agg_(SEXP s_path, SEXP s_delim, SEXP s_quote, SEXP s_comment,
         double r;
         switch (f) {
           case F_SUM:  r = S; break;
-          case F_N:    r = C; break;
+          case F_N:    r = G.a.rows[g]; break;
           case F_MEAN: r = C > 0 ? S / C : NA_REAL; break;
           case F_MIN:  r = std::isinf(G.a.mn[k]) ? NA_REAL : G.a.mn[k]; break;
           case F_MAX:  r = std::isinf(G.a.mx[k]) ? NA_REAL : G.a.mx[k]; break;
@@ -499,7 +503,7 @@ extern "C" SEXP bt_agg_(SEXP s_path, SEXP s_delim, SEXP s_quote, SEXP s_comment,
           case F_SD:   r = C > 1 ? std::sqrt(Q / (C - 1)) : NA_REAL; break;
           default:     r = NA_REAL;
         }
-        o[g] = (!na_rm && G.a.bad[k]) ? NA_REAL : r;
+        o[g] = (f != F_N && !na_rm && G.a.bad[k]) ? NA_REAL : r;
       }
       const char* vn = CHAR(STRING_ELT(s_val_names, v));
       const char* fn_ = (f==F_SUM?"sum":f==F_MEAN?"mean":f==F_VAR?"var":f==F_SD?"sd":

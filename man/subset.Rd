@@ -7,7 +7,7 @@
 \usage{
 subset(data, subset = NULL, select = NULL, drop = FALSE, by = NULL, ...)
 
-transform(data, ..., .keep = TRUE, by = NULL)
+transform(`_data`, ..., .keep = TRUE, by = NULL)
 }
 \arguments{
 \item{data}{A \code{data.frame}.}
@@ -19,6 +19,9 @@ transform(data, ..., .keep = TRUE, by = NULL)
 \item{drop, .keep}{Control flags.}
 
 \item{...}{Additional expressions or arguments passed through to helpers.}
+
+\item{_data}{For \code{transform}, a \code{data.frame} (named \code{_data} as in
+\code{base::transform()}, so a new column such as \code{d} cannot partially match it).}
 }
 \value{
 Most functions return a basetable.

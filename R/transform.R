@@ -1,17 +1,14 @@
 #' @rdname subset
 #' @export
-transform <- function(data, ..., .keep = TRUE, by = NULL) {
+transform <- function(`_data`, ..., .keep = TRUE, by = NULL) {
   dots <- as.list(substitute(list(...)))[-1L]
-  nm <- names(sys.call())
-  # a new column `d`, `da` or `dat` partially matches `data`: take it back as a column
-  if (!"data" %in% nm && any(nzchar(nm) & startsWith("data", nm))) {
-    args <- as.list(sys.call())[-1L]
-    args <- args[!names(args) %in% c(".keep", "by")]
-    i <- match("", names(args))
-    data <- eval(args[[i]], parent.frame())
-    dots <- args[-i]
+  # `_data`, as in base, so no new column (`d`, `da`) can partially match it;
+  # the table given as `data =` (1.5.0 form) still works
+  if (missing(`_data`)) {
+    `_data` <- eval(dots$data, parent.frame())
+    dots$data <- NULL
   }
-  bt_transform(data, dots, env = parent.frame(), keep = .keep, by = by)
+  bt_transform(`_data`, dots, env = parent.frame(), keep = .keep, by = by)
 }
 
 bt_transform <- function(data, dots, env, keep = TRUE, by = NULL) {

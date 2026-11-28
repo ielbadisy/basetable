@@ -4,7 +4,7 @@
 \alias{unmatchedkeys}
 \title{Rows of \code{x} whose key is absent from \code{y}}
 \usage{
-unmatchedkeys(x, y, by)
+unmatchedkeys(x, y, by, by.x = by, by.y = by)
 }
 \arguments{
 \item{x}{An atomic vector.}
@@ -12,10 +12,17 @@ unmatchedkeys(x, y, by)
 \item{y}{An atomic vector, data.frame, or basetable, depending on the function.}
 
 \item{by}{Character vector of column names identifying groups or join keys.}
+
+\item{by.x, by.y}{Key columns of \code{x} and \code{y} when their names differ, as in
+\code{\link[=merge]{merge()}}; both default to \code{by}.}
 }
 \value{
 Rows of \code{x} whose key is not present in \code{y}.
 }
 \description{
 Rows of \code{x} whose key is absent from \code{y}
+}
+\examples{
+a <- data.frame(id = 1:3); b <- data.frame(key = 2:4)
+unmatchedkeys(a, b, by.x = "id", by.y = "key")
 }
