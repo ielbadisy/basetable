@@ -4,7 +4,7 @@
 \alias{replacetext}
 \title{Replace a pattern with replacement text}
 \usage{
-replacetext(x, pattern, replacement, fixed = FALSE)
+replacetext(x, pattern, replacement, fixed = FALSE, all = TRUE)
 }
 \arguments{
 \item{x}{An atomic vector.}
@@ -14,6 +14,8 @@ replacetext(x, pattern, replacement, fixed = FALSE)
 \item{replacement}{Replacement text.}
 
 \item{fixed}{Use fixed (non-regex) matching instead of regular expressions.}
+
+\item{all}{Replace every match (the default); \code{FALSE} replaces the first only.}
 }
 \value{
 A character vector.

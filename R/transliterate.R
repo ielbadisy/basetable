@@ -422,5 +422,22 @@ bt_remove_accents <- function(x) {
 }
 
 bt_transliterate <- function(x) {
-  .bt_translit_apply(x, c(.bt_greek_map, .bt_cyrillic_map, .bt_ascii_map))
+  .bt_translit_apply(x, c(.bt_greek_map, .bt_cyrillic_map, .bt_ascii_map, .bt_symbol_map))
 }
+
+# Non-letter symbols transliterate() also folds (removeaccents() does not):
+# micro sign (doses in mcg/ug), Arabic-Indic and Persian digits, superscript
+# digits and common typographic punctuation.
+.bt_symbol_map <- c(
+  "\u00b5" = "u",
+  structure(as.character(0:9), names = intToUtf8(0x660:0x669, multiple = TRUE)),
+  structure(as.character(0:9), names = intToUtf8(0x6f0:0x6f9, multiple = TRUE)),
+  "\u00b9" = "1", "\u00b2" = "2", "\u00b3" = "3", "\u2070" = "0",
+  structure(as.character(4:9), names = intToUtf8(0x2074:0x2079, multiple = TRUE)),
+  "\u066b" = ".", "\u066c" = ",",
+  "\u00a0" = " ", "\u2009" = " ", "\u202f" = " ",
+  "\u2018" = "'", "\u2019" = "'", "\u201a" = "'", "\u201c" = "\"", "\u201d" = "\"", "\u201e" = "\"",
+  "\u00ab" = "<<", "\u00bb" = ">>",
+  "\u2010" = "-", "\u2011" = "-", "\u2012" = "-", "\u2013" = "-", "\u2014" = "-", "\u2212" = "-",
+  "\u2026" = "...", "\u00d7" = "x"
+)

@@ -14,8 +14,13 @@ locate(x, pattern, fixed = FALSE)
 \item{fixed}{Use fixed (non-regex) matching instead of regular expressions.}
 }
 \value{
-An integer vector of match positions (see \code{\link[=regexpr]{regexpr()}}).
+An integer matrix with one row per element of \code{x} and columns
+\code{start} and \code{end} (\code{NA} when there is no match). Previously the raw
+\code{\link[=regexpr]{regexpr()}} result.
 }
 \description{
 Position of the first pattern match
+}
+\examples{
+locate(c("xab", "z"), "ab")
 }

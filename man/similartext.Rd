@@ -2,18 +2,26 @@
 % Please edit documentation in R/primitives.R
 \name{similartext}
 \alias{similartext}
-\title{Nearest string match (alias)}
+\title{Similarity to the nearest string match}
 \usage{
-similartext(x, choices)
+similartext(x, choices, maxdist = Inf)
 }
 \arguments{
 \item{x}{An atomic vector.}
 
 \item{choices}{Candidate strings to match against.}
+
+\item{maxdist}{Largest edit distance accepted; farther matches give \code{NA}.}
 }
 \value{
-See \code{\link[=nearesttext]{nearesttext()}}.
+A numeric vector in \verb{[0, 1]}: \code{1 - d / max(nchar(x), nchar(match))},
+where \code{d} is the edit distance to the match \code{\link[=nearesttext]{nearesttext()}} returns (1 is
+identical). Previously \code{similartext()} was an alias of \code{\link[=nearesttext]{nearesttext()}} and
+returned the match itself.
 }
 \description{
-Nearest string match (alias)
+Similarity to the nearest string match
+}
+\examples{
+similartext(c("cat", "dog"), c("bat", "dog"))
 }

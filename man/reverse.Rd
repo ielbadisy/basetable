@@ -2,16 +2,22 @@
 % Please edit documentation in R/primitives.R
 \name{reverse}
 \alias{reverse}
-\title{Reverse row order}
+\title{Reverse row order, or reverse strings}
 \usage{
 reverse(data)
 }
 \arguments{
-\item{data}{A data.frame.}
+\item{data}{A data.frame, or a character vector.}
 }
 \value{
-\code{data} with rows in reverse order.
+For a data.frame, \code{data} with rows in reverse order. For a
+character vector, each string reversed character by character (\code{NA} stays
+\code{NA}); previously a character vector was turned into a one-column
+basetable with its rows reversed.
 }
 \description{
-Reverse row order
+Reverse row order, or reverse strings
+}
+\examples{
+reverse(c("abc", "de"))
 }

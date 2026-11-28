@@ -14,7 +14,8 @@ matchestext(x, pattern, fixed = FALSE)
 \item{fixed}{Use fixed (non-regex) matching instead of regular expressions.}
 }
 \value{
-A logical vector.
+A logical vector. A regex \code{pattern} is anchored as a whole
+(\verb{^(?:pattern)$}), so alternatives such as \code{"a|b"} must match the full string.
 }
 \description{
 Test for a full-string pattern match

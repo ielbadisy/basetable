@@ -16,9 +16,13 @@ A character vector the same length as \code{x}.
 Like \code{\link[=removeaccents]{removeaccents()}}, but also romanises the Greek and Cyrillic blocks
 (the Greek and Cyrillic spellings of \code{"Athena"} and \code{"Moskva"} fold to those
 ASCII forms), following ICU's
-\verb{Any-Latin; Latin-ASCII} mapping. Other non-Latin scripts (Han, Kana,
-Arabic, Hebrew, Devanagari, Thai, ...) are left unchanged rather than
-guessed at. No Unicode library dependency.
+\verb{Any-Latin; Latin-ASCII} mapping. It also maps common non-letter symbols
+to ASCII: the micro sign (U+00B5) to \code{"u"} (so a dose in micrograms reads \code{"ug"}), Arabic-Indic
+and Persian digits to \code{0-9}, superscript digits, typographic quotes,
+dashes, the ellipsis, the multiplication sign and non-breaking spaces.
+Other non-Latin scripts (Han, Kana, Arabic letters, Hebrew, Devanagari,
+Thai, ...) are left unchanged rather than guessed at. \code{\link[=removeaccents]{removeaccents()}}
+only folds Latin diacritics. No Unicode library dependency.
 }
 \examples{
 # "Zurich", Greek "Athena", Cyrillic "Moskva" (spelt via code points so

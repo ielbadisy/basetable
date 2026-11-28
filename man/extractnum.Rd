@@ -4,14 +4,22 @@
 \alias{extractnum}
 \title{Extract a numeric value from text}
 \usage{
-extractnum(x)
+extractnum(x, decimal = ".")
 }
 \arguments{
 \item{x}{An atomic vector.}
+
+\item{decimal}{Decimal mark, \code{"."} or \code{","}.}
 }
 \value{
-A numeric vector.
+A numeric vector, \code{NA} where \code{x} holds no number.
 }
 \description{
-Extract a numeric value from text
+Returns the first number in each string (an optional leading \code{-}, digits,
+and an optional decimal part). Digits separated by other text are not glued
+together. A thousands group is recognised only when the separator (\code{","}, or
+\code{"."} when \code{decimal = ","}) is followed by exactly three digits.
+}
+\examples{
+extractnum(c("2 x 500 mg", "1,5 g"), decimal = ",")
 }

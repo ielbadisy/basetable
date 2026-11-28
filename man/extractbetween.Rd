@@ -4,7 +4,7 @@
 \alias{extractbetween}
 \title{Extract text between two markers}
 \usage{
-extractbetween(x, left, right)
+extractbetween(x, left, right, fixed = TRUE)
 }
 \arguments{
 \item{x}{An atomic vector.}
@@ -12,10 +12,17 @@ extractbetween(x, left, right)
 \item{left}{Left marker.}
 
 \item{right}{Right marker.}
+
+\item{fixed}{Treat \code{left} and \code{right} as literal strings (the default);
+\code{FALSE} reads them as regular expressions.}
 }
 \value{
-A character vector.
+A character vector: the text between the first \code{left} and the next
+\code{right}, \code{NA} when the markers are not found.
 }
 \description{
 Extract text between two markers
+}
+\examples{
+extractbetween("dose (5 mg) daily", "(", ")")
 }

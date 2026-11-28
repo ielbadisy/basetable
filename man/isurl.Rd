@@ -10,7 +10,8 @@ isurl(x)
 \item{x}{An atomic vector.}
 }
 \value{
-A logical vector.
+A logical vector: \code{TRUE} for strings starting with \verb{http://},
+\verb{https://}, \verb{ftp://} or a scheme-less \code{www.}.
 }
 \description{
 Test whether text looks like a URL

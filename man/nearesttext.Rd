@@ -4,16 +4,24 @@
 \alias{nearesttext}
 \title{Nearest string match}
 \usage{
-nearesttext(x, choices)
+nearesttext(x, choices, maxdist = Inf)
 }
 \arguments{
 \item{x}{An atomic vector.}
 
 \item{choices}{Candidate strings to match against.}
+
+\item{maxdist}{Largest edit distance accepted; farther matches give \code{NA}.}
 }
 \value{
-A character vector of nearest matches.
+A character vector of nearest matches (ties go to the first choice).
 }
 \description{
 Nearest string match
+}
+\examples{
+nearesttext(c("paracetamol", "zzz"), c("paracetamol", "ibuprofen"), maxdist = 3)
+}
+\seealso{
+\code{\link[=similartext]{similartext()}} for the similarity score of that match.
 }
