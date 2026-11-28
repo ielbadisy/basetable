@@ -1,6 +1,9 @@
 test_that("#4 extractnum: first number only, decimal mark", {
   expect_equal(extractnum(c("2 x 500 mg", "price: -12.5 usd", "none", NA)), c(2, -12.5, NA, NA))
   expect_equal(extractnum(c("1,5 g", "10 mg"), decimal = ","), c(1.5, 10))
+  expect_equal(extractnum(c("1,500 mg", "1,5 g", "2 x 500 mg", "12,345,678.5", "1,5000")),
+               c(1500, 1, 2, 12345678.5, 1))
+  expect_equal(extractnum(c("1.500 mg", "1,5 g", "1.234,5"), decimal = ","), c(1500, 1.5, 1234.5))
 })
 
 test_that("#5 extractbetween: delimiters are fixed by default", {

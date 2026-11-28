@@ -17,7 +17,8 @@ A numeric vector, \code{NA} where \code{x} holds no number.
 \description{
 Returns the first number in each string (an optional leading \code{-}, digits,
 and an optional decimal part). Digits separated by other text are not glued
-together, and thousands separators are not recognised.
+together. A thousands group is recognised only when the separator (\code{","}, or
+\code{"."} when \code{decimal = ","}) is followed by exactly three digits.
 }
 \examples{
 extractnum(c("2 x 500 mg", "1,5 g"), decimal = ",")

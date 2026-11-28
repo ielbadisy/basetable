@@ -1575,7 +1575,8 @@ extractall <- function(x, pattern, ...) regmatches(x, gregexpr(pattern, x, ...))
 #'
 #' Returns the first number in each string (an optional leading `-`, digits,
 #' and an optional decimal part). Digits separated by other text are not glued
-#' together, and thousands separators are not recognised.
+#' together. A thousands group is recognised only when the separator (`","`, or
+#' `"."` when `decimal = ","`) is followed by exactly three digits.
 #'
 #' @param x An atomic vector.
 #' @param decimal Decimal mark, `"."` or `","`.
@@ -1585,7 +1586,10 @@ extractall <- function(x, pattern, ...) regmatches(x, gregexpr(pattern, x, ...))
 #' extractnum(c("2 x 500 mg", "1,5 g"), decimal = ",")
 #' @export
 extractnum <- function(x, decimal = ".") {
-  num <- extract(x, paste0("-?([0-9]+([", decimal, "][0-9]+)?|[", decimal, "][0-9]+)"))
+  g <- if (decimal == ",") "." else ","
+  d <- paste0("[", decimal, "][0-9]+")
+  p <- paste0("-?([0-9]{1,3}([", g, "][0-9]{3})+(?![0-9])(", d, ")?|[0-9]+(", d, ")?|", d, ")")
+  num <- gsub(g, "", extract(x, p, perl = TRUE), fixed = TRUE)
   as.numeric(sub(decimal, ".", num, fixed = TRUE))
 }
 #' Extract an integer value from text
