@@ -1,3 +1,19 @@
+# basetable 1.5.1
+
+Follow-ups found while updating the clinical data manipulation book for 1.5.0.
+
+## Wrong results fixed
+
+- File-path `aggregate()` with `fun = "n"` next to another reducer counted only non-missing values, and gave `NA` with `na.rm = FALSE`. `n` (or `length`) is now one definition in memory and in file mode: the number of rows in the group, missing values included, whatever `na.rm`.
+- `transform(d, d = 1, da = 2)` failed with "formal argument matched by multiple actual arguments". The first argument is now `_data`, as in `base::transform()`, so no new column can partially match it; positional use and `data =` keep working.
+
+## Behaviour changes
+
+- `cardinality()` no longer counts `NA` as a distinct value, as `uniques()` and `describe()` since 1.5.0.
+- `unmatchedkeys()`, `matchedkeys()` and `joinrelationship()` gain `by.x` and `by.y`, as `merge()`.
+- `semimerge()` and `antimerge()` gain `na_matches = c("na", "never")`, as `merge()` (default unchanged).
+- File-path `aggregate()` gains `encoding`, as `btread()`: names and text keys are converted to UTF-8.
+
 # basetable 1.5.0
 
 Fixes found while writing a clinical data manipulation book on basetable (#143-#148). Several

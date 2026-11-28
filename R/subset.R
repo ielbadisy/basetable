@@ -8,6 +8,8 @@
 #' \code{\link{uniquerows}}, \code{\link{unstack}}, and \code{\link{within}}
 #' for the remaining core verbs, each documented on its own page.
 #' @param data A \code{data.frame}.
+#' @param _data For \code{transform}, a \code{data.frame} (named \code{_data} as in
+#'   \code{base::transform()}, so a new column such as \code{d} cannot partially match it).
 #' @param subset A base-style expression evaluated against columns.
 #' @param select,by Character vectors naming columns. For \code{subset},     \code{by} names optional grouping columns: the \code{subset} expression     is then evaluated within every group, so aggregate references in it     (\code{mean(x)}, \code{max(x)}, ...) are per group; kept rows are     returned in their original order. For \code{transform}, \code{by} names     optional grouping columns and each expression in \code{...} is evaluated     within every group (e.g. \code{cumsum(x)} or \code{x - mean(x)} computed     per group), so the result still has one row per input row. Use     \code{\link{summaries}} for one row per group instead.
 #' @param drop,.keep Control flags.

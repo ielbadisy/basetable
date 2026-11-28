@@ -26,9 +26,13 @@
 #'   columns (`"character"`, `"integer"`, `"double"`); others are guessed from
 #'   a row sample. Integer-like keys with leading zeros (`"007"`) are guessed
 #'   as character.
+#' @param encoding Encoding of the file, as in [btread()]: names and character
+#'   keys are converted to UTF-8, and `where` text literals are matched in the
+#'   file's encoding.
 #'
 #' @return A data.frame: the `by` columns, then one column per
-#'   `value` x `fun`.
+#'   `value` x `fun`. The `"n"` reducer counts the rows of each group,
+#'   missing values included, so it never depends on `na.rm`.
 #' @noRd
 #' @examples
 #' p <- tempfile(fileext = ".csv")
@@ -50,7 +54,8 @@ aggregate_from_file <- function(file,
                          n_threads = bt_default_threads(),
                          as = c("data.frame", "basetable"),
                          sort = FALSE,
-                         col_types = NULL) {
+                         col_types = NULL,
+                         encoding = "UTF-8") {
   as <- match.arg(as)
   stopifnot(length(file) == 1L, is.character(file))
   file <- path.expand(file)
@@ -68,7 +73,8 @@ aggregate_from_file <- function(file,
   comment <- if (is.null(comment) || !nzchar(comment)) "" else substr(comment, 1L, 1L)
   n_max <- if (is.infinite(n_max)) NULL else as.numeric(n_max)
 
-  peek <- bt_peek_sample(file, delim_chr, quote, skip, header, comment, n = 200L)
+  recode <- !toupper(encoding) %in% c("UTF-8", "UTF8")
+  peek <- bt_peek_sample(file, delim_chr, quote, skip, header, comment, n = 200L, encoding)
   hdr  <- peek$names
   if (identical(delim_chr, "")) delim_chr <- peek$sep
 
@@ -101,6 +107,7 @@ aggregate_from_file <- function(file,
       col <- resolve(m[2]); op <- code[[m[3]]]
       lit <- m[4]
       lit <- sub("^([\"'])(.*)\\1$", "\\2", lit)
+      if (recode) lit <- iconv(lit, "UTF-8", encoding)
       num <- suppressWarnings(as.numeric(lit))
       w_col  <- c(w_col, col)
       w_op   <- c(w_op, op)
@@ -140,6 +147,8 @@ aggregate_from_file <- function(file,
     if (j <= length(out) && is.numeric(out[[j]]) && max(out[[j]], 0) < 2147483647)
       out[[j]] <- as.integer(out[[j]])
   }
+  if (recode) for (j in which(vapply(out, is.character, logical(1))))
+    out[[j]] <- iconv(out[[j]], encoding, "UTF-8")
   if (only_n && is.null(value)) names(out)[length(out)] <- "n"
   if (isTRUE(sort) && nk) {
     out <- bt_as_data_frame(bt_engine_order(out, by = names(out)[seq_len(nk)]))
@@ -231,9 +240,11 @@ freq_from_file <- function(file, by, where = NULL, sort = TRUE, delim = NULL,
 }
 
 # read header + a small row sample for name resolution and key-type inference
-bt_peek_sample <- function(file, delim_chr, quote, skip, header, comment, n = 200L) {
+bt_peek_sample <- function(file, delim_chr, quote, skip, header, comment, n = 200L,
+                           encoding = "UTF-8") {
   con <- file(file, "rt"); on.exit(close(con))
   raw <- readLines(con, n = skip + n + 1L, warn = FALSE)
+  if (!toupper(encoding) %in% c("UTF-8", "UTF8")) raw <- iconv(raw, encoding, "UTF-8")
   if (skip > 0) raw <- raw[-seq_len(skip)]
   if (nzchar(comment)) raw <- raw[!startsWith(raw, comment)]
   if (!length(raw)) return(list(names = character(), sample = list(), sep = ","))

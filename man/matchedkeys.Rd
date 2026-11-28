@@ -4,7 +4,7 @@
 \alias{matchedkeys}
 \title{Rows of \code{x} whose key is present in \code{y}}
 \usage{
-matchedkeys(x, y, by)
+matchedkeys(x, y, by, by.x = by, by.y = by)
 }
 \arguments{
 \item{x}{An atomic vector.}
@@ -12,6 +12,9 @@ matchedkeys(x, y, by)
 \item{y}{An atomic vector, data.frame, or basetable, depending on the function.}
 
 \item{by}{Character vector of column names identifying groups or join keys.}
+
+\item{by.x, by.y}{Key columns of \code{x} and \code{y} when their names differ, as in
+\code{\link[=merge]{merge()}}; both default to \code{by}.}
 }
 \value{
 Rows of \code{x} whose key is present in \code{y}.

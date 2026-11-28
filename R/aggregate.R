@@ -10,7 +10,10 @@
 #'   several as a list (\code{list(mean, sd)}, named to set the column suffix) or character vector;
 #'   with several, output columns are named \code{<value>_<fun>} (\code{length} is shown as
 #'   \code{n}). In file mode this is one or more of \code{"sum"}, \code{"mean"}, \code{"var"}, \code{"sd"}, \code{"min"}, \code{"max"}, \code{"n"}, given as strings or as the functions themselves (\code{mean}, \code{list(mean, sd)}), and defaults to \code{"sum"}.
-#' @param ... Additional arguments passed to \code{fun}; in file mode, reader options such as \code{where}, \code{delim}, \code{n_threads}, and \code{col_types} (a named vector typing the \code{by} columns, e.g. \code{c(id = "character")}).
+#'   \code{length} (or \code{"n"}) is the number of rows in each group, missing values included,
+#'   in memory and in file mode alike and whatever \code{na.rm}; \code{sum(!is.na(x))} counts
+#'   non-missing values.
+#' @param ... Additional arguments passed to \code{fun}; in file mode, reader options such as \code{where}, \code{delim}, \code{n_threads}, \code{encoding} (as in \code{\link{btread}}), and \code{col_types} (a named vector typing the \code{by} columns, e.g. \code{c(id = "character")}).
 #' @param na.rm Whether to remove missing values before summarizing (defaults to \code{TRUE} in file mode). A custom \code{fun} receives \code{na.rm} when it has an \code{na.rm} argument, or through \code{...} when \code{na.rm} is set explicitly.
 #' @param sort Whether to sort output rows by group.
 #' @details basetable's `aggregate()` masks [stats::aggregate()] when the
