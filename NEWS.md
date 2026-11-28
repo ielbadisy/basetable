@@ -1,3 +1,64 @@
+# basetable 1.5.0
+
+Fixes found while writing a clinical data manipulation book on basetable (#143-#148). Several
+functions returned wrong results silently; those are listed first.
+
+## Wrong results fixed
+
+- `parsenum(x, decimal = ",")` read `"4,8"` as 48: `grouping` now defaults to `"."` when the decimal mark is `","`, and `grouping = ""` means no grouping. `parseint("72.5")` gave 72; it is now `NA` and counted by `parsefailures()`.
+- `parsepercent()` divided every value by 100: it now does so only when `%` is present (`"0.239"` stays 0.239) and gains `decimal`.
+- `extractnum()` glued digits across text (`"2 x 500 mg"` gave 2500, `"1,5 g"` gave 15). It now returns the first number, reads a thousands group only before exactly three digits (`"1,500"` is 1500), and gains `decimal`.
+- `extractbetween()` treated its delimiters as regular expressions (`"("` matched nothing). They are literal by default (`fixed = TRUE`); no delimiters found gives `NA`.
+- `startswith()`, `endswith()` and `matchestext()` anchored only the first alternative of a pattern such as `"a|b"`.
+- `reorderlevels()` turned values of unlisted levels into `NA`; those levels are now kept at the end.
+- `updatemerge()` used the first of duplicated `y` keys silently and let `NA` in `y` overwrite `x`. Duplicated `y` keys are now an error and `NA` values are skipped (`na.rm = TRUE`).
+- `changedrows()` paired every copy of duplicated keys (32 rows from 8); duplicated keys are now an error.
+- `towide()` stored factor values as integer codes; labels (and Date classes) are kept.
+- `lagvalue()` and `leadvalue()` returned `n` values for inputs shorter than `n`.
+- `cumedist()` was not an empirical distribution function; it now is (`c(1, 2, 2, 3)` gives 0.25 0.75 0.75 1).
+- `lastby(order =)` sorted missing order values last and so picked an undated record. `NA` now sorts first in `lastby()` (`na.last = FALSE`) and last in `firstby()`, so both pick dated records.
+- File-path `aggregate()` failed with "embedded nul in string" on quoted fields, and read keys such as `"007"` as 7. Keys with leading zeros are now kept as character, and `col_types` sets a key's type.
+- `invalidrows()` and `assertrows()` evaluated the condition outside the caller, so local variables were not found.
+- `within()` dropped columns named `expr`, `data`, `df` or `env` and reordered columns; it now keeps all of them in base order.
+- `transform(d, d = 1)` partially matched `d` to the `data` argument.
+- `summarytab()` counted "Missing" as a category in the p-value, printed `-0.0`, and showed numeric `by` levels in first-seen order.
+- `aggregate()` and `transform(by =)` with `min`/`max` on Date or POSIXct columns returned numbers; `rowfirst()`/`rowlast()` returned character. Classes are now kept. `addmonths()`/`addyears()` with `n = NA` give `NA` instead of an error.
+- `colnames()` and `rownames()` on a matrix gave `"V1"`, `"V2"` instead of the base result.
+
+## Behaviour changes
+
+- Missing values: `uniques()` and `describe()` no longer count `NA` as a distinct value; `freq()` and `propcount()` list `NA` last and gain `na.rm`; `cumavg()` and the other cumulative helpers gain `na.rm`; `assertcomplete()` treats blank strings as missing (`blank = TRUE`); `merge()` and `updatemerge()` gain `na_matches = c("na", "never")` (default unchanged). `assertrange()`, `assertvalues()`, `outofrange()`, `invalidrows()` and `invalidvalues()` gain `na = c("pass", "fail")`; each default keeps its previous behaviour.
+- `percentrank()` is now `(rank - 1) / (n - 1)`, as in SQL.
+- `week()` starts weeks on Monday by default, as `floordate(unit = "week")`; both gain `week_start` (`week_start = 7` gives the old `week()`).
+- `merge(by.x =, by.y =)` runs on the engine and returns a basetable in input order.
+- `overlapmerge()` suffixes duplicated `y` columns with `.y`; `rollingmerge()` and `nearestmerge()` keep the `y` time column.
+- `difference()` accepts data frames (row difference).
+- `separate()` splits on a literal `sep` by default (`fixed = FALSE` for a regex) and now honours `extra` and `fill`.
+- `samplerows()` caps `n` at the number of rows with a warning, with or without `by`, and returns rows in input order.
+- `collapselevels()` and `lump()` return a factor for a factor input; `quantilegroup()` merges tied breaks with a warning; `transpose()` keeps the input names in a `column` column.
+- `compareschema()` compares classes, so a Date shows as `"Date"`, not `"double"`.
+- Text: `reverse()` on a character vector reverses each string; `extract()` gives `NA` for non-matches; `locate()` returns a start/end matrix and `locateall()` a list of them; `countmatch()` is vectorised over patterns; `isurl()` accepts `www.` addresses; `similartext()` returns a similarity score in [0, 1] while `nearesttext()` returns the match.
+- `repairnames(method = "unique")` only fills empty names and adds suffixes; the default is the new `"universal"` (syntactic and unique), with the same output as before.
+- File-path `aggregate()` output is sorted by the `by` columns (`sort = TRUE`, as in memory).
+
+## New arguments and features
+
+- `aggregate()` accepts several functions, as a list or character vector, in memory and on a file path (`fun = list(mean, sd, length)` gives `v_mean`, `v_sd`, `v_n`).
+- `btread()` gains `encoding`; with `header = FALSE`, `col_select` and named `col_types` match `col_names`.
+- `parselogical()` gains `true` and `false` vocabularies; `parsecurrency()` handles any currency sign or code before or after the amount and gains `decimal` and `grouping`; `parsefailures()` ignores values declared in `na`.
+- `normalizeunicode()` now composes or decomposes Latin characters (`form = c("NFC", "NFD")`); it was a no-op.
+- `transliterate()` maps µ to u, Arabic and Persian digits, superscripts, typographic quotes and dashes to ASCII; `removeaccents()` is unchanged.
+- `nearesttext()` and `similartext()` gain `maxdist`; `replacetext()` gains `all = FALSE` for the first match only; `replacecols()` accepts a function; `renamecols()` accepts a named character vector; `asserttype()` accepts `c(col = "type")`.
+
+## Messages and help
+
+- `assertnames()` lists the missing names; `assertcomplete()` names the columns and row count; `rbindfill()` lists every conflicting column; a `merge()` without common columns points to `crossmerge()`; the key-type error names `merge()` and both types.
+- Help titles of `compareschema()`, `nearestmerge()` and `changedrows()` corrected; `equalrows()` without `by` documented as a whole-table comparison.
+
+## Deprecated
+
+- `cumcount()` (use `rownumber()`) and `duplicatekeys()` (use `duplicatedkeys()`) are soft-deprecated: they still work and warn only when called from the top level.
+
 # basetable 1.4.9
 
 - `btread(lazy = TRUE)` string columns no longer fail with "cannot access data pointer for this ALTVEC object" in `subset()`, `orderrows()`, `uniquerows()`, `count()`, `aggregate()`, `split()`, `towide()` and in joins on or carrying them (`merge()`, `semimerge()`, `antimerge()`, `matchedkeys()`, `unmatchedkeys()`). The lazy string class now realises its column when engine code asks for the data pointer, as the lazy numeric classes already did.
