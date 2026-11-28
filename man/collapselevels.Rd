@@ -12,7 +12,8 @@ collapselevels(x, groups)
 \item{groups}{Named list mapping a replacement label to the values it should collapse.}
 }
 \value{
-A character vector with levels collapsed.
+A factor with levels collapsed when \code{x} is a factor (new levels in
+the order they first appear in \code{levels(x)}), otherwise a character vector.
 }
 \description{
 Collapse factor levels into named groups

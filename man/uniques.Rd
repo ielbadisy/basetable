@@ -10,7 +10,8 @@ uniques(data)
 \item{data}{A data.frame.}
 }
 \value{
-A named integer vector of distinct-value counts.
+A named integer vector of distinct non-missing value counts (\code{NA}
+is not counted as a value).
 }
 \description{
 Count of distinct values per column

@@ -2,19 +2,29 @@
 
 #' Column names
 #'
-#' @param data A data.frame.
+#' @param data A data.frame. Any other object (a matrix, say) goes to
+#'   [base::colnames()].
+#' @param ... Arguments of [base::colnames()] only.
 #'
 #' @return A character vector of column names.
 #' @export
-colnames <- function(data) names(bt_as_data_frame(data))
+colnames <- function(data, ...) {
+  if (!is.data.frame(data)) return(base::colnames(data, ...))
+  names(bt_as_data_frame(data))
+}
 
 #' Row names
 #'
-#' @param data A data.frame.
+#' @param data A data.frame. Any other object (a matrix, say) goes to
+#'   [base::rownames()].
+#' @param ... Arguments of [base::rownames()] only.
 #'
 #' @return A character vector of row names.
 #' @export
-rownames <- function(data) base::rownames(bt_as_data_frame(data))
+rownames <- function(data, ...) {
+  if (!is.data.frame(data)) return(base::rownames(data, ...))
+  base::rownames(bt_as_data_frame(data))
+}
 
 #' Column classes
 #'
@@ -31,11 +41,12 @@ classes <- function(data) {
 #'
 #' @param data A data.frame.
 #'
-#' @return A named integer vector of distinct-value counts.
+#' @return A named integer vector of distinct non-missing value counts (`NA`
+#'   is not counted as a value).
 #' @export
 uniques <- function(data) {
   df <- bt_as_data_frame(data)
-  stats::setNames(vapply(df, bt_distinct_n, integer(1)), names(df))
+  stats::setNames(vapply(df, \(x) bt_distinct_n(x[!is.na(x)]), integer(1)), names(df))
 }
 
 #' Distinct-value count (or proportion) per column
@@ -130,14 +141,18 @@ uniquerows <- function(data, cols = NULL, .keep_all = FALSE, ...) {
   bt_engine_unique(data, by = cols, keep_all = .keep_all || is.null(cols))
 }
 
-#' Duplicated key combinations
+#' Duplicated key combinations (deprecated)
+#'
+#' Deprecated: use [duplicatedkeys()].
 #'
 #' @param data A data.frame.
 #' @param by Character vector of column names identifying groups or join keys.
 #'
 #' @return See [duplicatedkeys()].
+#' @keywords internal
 #' @export
 duplicatekeys <- function(data, by) {
+  softdeprecated("duplicatedkeys", parent.frame())
   duplicatedkeys(data, by)
 }
 
@@ -207,10 +222,12 @@ renamewith <- function(data, cols, fun) {
 #' Rename columns
 #'
 #' Rename columns using `new = old` pairs. Old column names may be supplied
-#' as bare names or character strings.
+#' as bare names or character strings. An unnamed argument may be a named
+#' character vector `c(new = "old")`.
 #'
 #' @param data A data.frame.
-#' @param ... Named rename expressions, as `new = old`.
+#' @param ... Named rename expressions, as `new = old`, or named character
+#'   vectors `c(new = "old")`.
 #'
 #' @return `data` with the named columns renamed.
 #' @export
@@ -222,12 +239,18 @@ renamecols <- function(data, ...) {
     return(dt)
   }
 
-  new_names <- names(dots)
-  if (is.null(new_names) || any(!nzchar(new_names))) {
-    stop("All rename expressions must be named as `new = old`.", call. = FALSE)
-  }
-
-  old_names <- vapply(dots, bt_renamecols_old_name, character(1), enclos = parent.frame())
+  env <- parent.frame()
+  nms <- names(dots) %||% character(length(dots))
+  pairs <- lapply(seq_along(dots), \(i) {
+    if (nzchar(nms[[i]])) return(stats::setNames(bt_renamecols_old_name(dots[[i]], env), nms[[i]]))
+    v <- eval(dots[[i]], env)
+    if (!is.character(v) || is.null(names(v)) || any(!nzchar(names(v)))) {
+      stop("All rename expressions must be named as `new = old`.", call. = FALSE)
+    }
+    v
+  })
+  old_names <- unlist(pairs)
+  new_names <- names(old_names)
   old_names <- bt_resolve_cols(dt, old_names)
   names(dt)[match(old_names, names(dt))] <- new_names
   dt
@@ -324,22 +347,25 @@ lastrows <- function(data, n = 1L) {
 #' @param data A data.frame.
 #' @param n Integer count.
 #' @param by Optional character vector of grouping columns; sample `n` rows
-#'   within each group (capped at the group size). Sampled rows are returned
-#'   in their original order.
+#'   within each group.
+#'
+#' @details When `n` exceeds the number of rows (or a group size, with `by`),
+#'   all those rows are taken and a warning says so. Sampled rows are always
+#'   returned in their original order.
 #'
 #' @return A random sample of `n` rows.
 #' @export
 samplerows <- function(data, n, by = NULL) {
   df <- bt_as_data_frame(data)
-  if (is.null(by)) {
-    idx <- sample.int(nrow(df), n)
-    return(bt_as_data_table(df[idx, , drop = FALSE]))
+  n <- as.integer(n)
+  grows <- if (is.null(by)) list(seq_len(nrow(df))) else
+    bt_group_rows(bt_engine_groups(df, bt_resolve_cols(df, by))$id)
+  if (any(lengths(grows) < n)) {
+    warning("`n` exceeds the number of rows", if (!is.null(by)) " in some groups",
+            "; taking all of them.", call. = FALSE)
   }
-  by <- bt_resolve_cols(df, by)
-  grows <- bt_group_rows(bt_engine_groups(df, by)$id)
-  idx <- sort(unlist(lapply(grows, function(g) {
-    g[sample.int(length(g), min(as.integer(n), length(g)))]
-  }), use.names = FALSE))
+  idx <- sort(unlist(lapply(grows, \(g) g[sample.int(length(g), min(n, length(g)))]),
+                     use.names = FALSE))
   bt_as_data_table(df[idx, , drop = FALSE])
 }
 
@@ -924,13 +950,15 @@ applycols <- function(data, cols, fun, ...) {
 #'
 #' @param data A data.frame.
 #' @param cols Character vector of column names.
-#' @param values Vector or list of replacement values.
+#' @param values Vector or list of replacement values, or a function applied
+#'   to each selected column.
 #'
 #' @return `data` with the selected columns replaced.
 #' @export
 replacecols <- function(data, cols, values) {
   df <- bt_as_data_frame(data)
   cols <- bt_resolve_cols(df, cols)
+  if (is.function(values)) values <- lapply(df[cols], values)
   if (length(values) == 1L && is.list(values[[1L]]) && !is.data.frame(values[[1L]])) values <- values[[1L]]
   if (length(values) != length(cols)) stop("`values` must match `cols`.", call. = FALSE)
   for (i in seq_along(cols)) df[[cols[[i]]]] <- values[[i]]
@@ -1249,7 +1277,19 @@ towide <- function(data, names, values, idcols = NULL, fun = NULL, fill = NA) {
               "Supply `fun` to choose a summary.")
       agg <- length
     } else {
-      agg <- function(v) v
+      # one value per cell: index the source so factor, Date and other classes survive
+      nofill <- length(fill) == 1L && is.na(fill)
+      if (is.factor(value_vec) && !nofill) {
+        value_vec <- factor(value_vec, levels = union(levels(value_vec), as.character(fill)))
+      }
+      for (lvl in lvls) {
+        at <- which(name_vec == lvl)
+        idx <- rep(NA_integer_, ng); idx[gid[at]] <- at
+        col <- value_vec[idx]
+        if (!nofill) col[is.na(idx)] <- fill
+        out[[as.character(lvl)]] <- col
+      }
+      return(bt_as_data_table(as.data.frame(out, stringsAsFactors = FALSE, check.names = FALSE)))
     }
   }
 
@@ -1272,24 +1312,49 @@ towide <- function(data, names, values, idcols = NULL, fun = NULL, fill = NA) {
 #' @param data A data.frame.
 #' @param column Name of a single column.
 #' @param into Names of the columns produced by splitting.
-#' @param sep Separator string.
+#' @param sep Separator: a literal string, or a regular expression when
+#'   `fixed = FALSE`.
 #' @param remove Drop the source column(s) after the operation.
-#' @param extra How to handle extra pieces beyond `into`.
-#' @param fill Value used for positions where no window/result is available.
+#' @param extra What to do with pieces beyond `into`: `"warn"` (drop them
+#'   with a warning), `"drop"` (drop silently) or `"merge"` (keep the rest of
+#'   the string, separators included, in the last column).
+#' @param fill What to do when a value has fewer pieces than `into`:
+#'   `"warn"` (pad with `NA` on the right, with a warning), `"right"` (pad on
+#'   the right) or `"left"` (pad on the left).
+#' @param fixed Treat `sep` as a literal string (default) rather than a
+#'   regular expression.
 #'
 #' @return `data` with `column` split into `into`.
 #' @export
-separate <- function(data, column, into, sep, remove = TRUE, extra = c("warn", "drop", "merge"), fill = c("warn", "left", "right")) {
+separate <- function(data, column, into, sep, remove = TRUE, extra = c("warn", "drop", "merge"),
+                     fill = c("warn", "left", "right"), fixed = TRUE) {
   df <- bt_as_data_frame(data)
   column <- bt_resolve_cols(df, column)
   extra <- match.arg(extra); fill <- match.arg(fill)
-  parts <- strsplit(as.character(df[[column]]), sep, fixed = FALSE)
-  max_len <- length(into)
-  padded <- lapply(parts, function(x) {
-    length(x) <- max_len
-    x
+  k <- length(into)
+  x <- as.character(df[[column]])
+  m <- gregexpr(sep, x, fixed = fixed)
+  parts <- lapply(seq_along(x), \(i) {
+    if (is.na(x[[i]])) return(rep(NA_character_, k))
+    at <- m[[i]]; at <- if (at[[1L]] == -1L) integer() else at
+    if (extra == "merge") at <- utils::head(at, k - 1L)
+    len <- attr(m[[i]], "match.length")[seq_along(at)]
+    substring(x[[i]], c(1L, at + len), c(at - 1L, nchar(x[[i]])))
   })
-  out <- as.data.frame(do.call(rbind, padded), stringsAsFactors = FALSE)
+  np <- lengths(parts)
+  if (extra == "warn" && any(np > k)) {
+    warning(sprintf("`separate()`: %d value(s) had more than %d pieces; extra pieces dropped.",
+                    sum(np > k), k), call. = FALSE)
+  }
+  short <- np < k & !is.na(x)
+  if (fill == "warn" && any(short)) {
+    warning(sprintf("`separate()`: %d value(s) had fewer than %d pieces; padded with NA on the right.",
+                    sum(short), k), call. = FALSE)
+  }
+  padded <- lapply(parts, \(p) {
+    if (length(p) < k && fill == "left") c(rep(NA_character_, k - length(p)), p) else p[seq_len(k)]
+  })
+  out <- as.data.frame(matrix(unlist(padded), ncol = k, byrow = TRUE), stringsAsFactors = FALSE)
   names(out) <- into
   if (remove) df[[column]] <- NULL
   bt_as_data_table(cbind(df, out, stringsAsFactors = FALSE))
@@ -1324,11 +1389,15 @@ unite <- function(data, column, cols, sep = "_", remove = TRUE, na.rm = FALSE) {
 #'
 #' @param data A data.frame.
 #'
-#' @return A transposed basetable.
+#' @return A transposed basetable. Its first column, `column`, holds the
+#'   input column names; the other columns are named from the input row
+#'   names (`V1`, `V2`, ... when these are the default row numbers).
 #' @export
 transpose <- function(data) {
   df <- bt_as_data_frame(data)
-  bt_as_data_table(as.data.frame(t(df), stringsAsFactors = FALSE))
+  out <- as.data.frame(t(df), stringsAsFactors = FALSE)
+  if (.row_names_info(df) < 0L) names(out) <- paste0("V", seq_len(ncol(out)))
+  bt_as_data_table(cbind(data.frame(column = names(df), stringsAsFactors = FALSE), out))
 }
 
 #' Recode matching values to `NA`
@@ -2209,32 +2278,44 @@ convertcols <- function(data, cols, fun, ...) applycols(data, cols = cols, fun =
 #' @param x An atomic vector.
 #' @param groups Named list mapping a replacement label to the values it should collapse.
 #'
-#' @return A character vector with levels collapsed.
+#' @return A factor with levels collapsed when `x` is a factor (new levels in
+#'   the order they first appear in `levels(x)`), otherwise a character vector.
 #' @export
-collapselevels <- function(x, groups) collapsevalues(as.character(x), groups)
+collapselevels <- function(x, groups) {
+  if (!is.factor(x)) return(collapsevalues(as.character(x), groups))
+  lv <- collapsevalues(levels(x), groups)
+  factor(lv[x], levels = unique(lv))
+}
 #' Lump infrequent values into "Other"
 #'
 #' @param x An atomic vector.
 #' @param n Integer count.
 #' @param other Label used for values outside the top `n`.
 #'
-#' @return A character vector.
+#' @return A factor when `x` is a factor (kept levels in their original order,
+#'   then `other`), otherwise a character vector.
 #' @export
 lump <- function(x, n = 5, other = "Other") {
   tab <- sort(table(x), decreasing = TRUE)
   keep <- names(tab)[seq_len(min(n, length(tab)))]
   out <- as.character(x)
   out[!out %in% keep] <- other
-  out
+  if (!is.factor(x)) return(out)
+  lv <- levels(x)[levels(x) %in% keep]
+  factor(out, levels = if (any(out %in% other)) c(lv, other) else lv)
 }
 #' Reorder factor levels
 #'
 #' @param x An atomic vector.
-#' @param by Character vector of column names identifying groups or join keys.
+#' @param by Levels to put first, in this order. Levels not listed keep their
+#'   relative order after them.
 #'
 #' @return A factor with reordered levels.
 #' @export
-reorderlevels <- function(x, by) factor(x, levels = by)
+reorderlevels <- function(x, by) {
+  lv <- if (is.factor(x)) levels(x) else sort(unique(as.character(x)))
+  factor(x, levels = c(by, setdiff(lv, by)))
+}
 #' Add levels to a factor
 #'
 #' @param x An atomic vector.
@@ -2549,9 +2630,20 @@ winsorize <- function(x, probs = c(0.01, 0.99)) {
 #' @param x An atomic vector.
 #' @param n Integer count.
 #'
-#' @return A factor of quantile bins.
+#' @return A factor of quantile bins. When ties make some quantiles equal,
+#'   duplicate breaks are dropped and fewer than `n` groups are returned, with
+#'   a warning.
 #' @export
-quantilegroup <- function(x, n = 5) cut(x, breaks = stats::quantile(x, probs = seq(0, 1, length.out = n + 1L), na.rm = TRUE), include.lowest = TRUE)
+quantilegroup <- function(x, n = 5) {
+  br <- stats::quantile(x, probs = seq(0, 1, length.out = n + 1L), na.rm = TRUE)
+  ub <- unique(br)
+  if (length(ub) < length(br)) {
+    warning(sprintf("`quantilegroup()`: tied quantiles; %d groups instead of %d.",
+                    max(1L, length(ub) - 1L), n), call. = FALSE)
+  }
+  # a single distinct value: cut() needs a count of intervals, not one break
+  cut(x, breaks = if (length(ub) == 1L) 1L else ub, include.lowest = TRUE)
+}
 #' Period-over-period percent change
 #'
 #' @param x An atomic vector.
@@ -2567,20 +2659,38 @@ percentchange <- function(x) c(NA, diff(x) / utils::head(x, -1L) * 100)
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
 assertnames <- function(data, names) {
-  if (!all(names %in% base::names(bt_as_data_frame(data)))) stop("Missing required names.", call. = FALSE)
+  miss <- setdiff(names, base::names(bt_as_data_frame(data)))
+  if (length(miss)) stop("Missing required names: ", paste(miss, collapse = ", "), ".", call. = FALSE)
   invisible(data)
+}
+
+# Row condition evaluated in `data`, falling back to the caller's frame `env`;
+# NA kept so the caller can apply its `na` rule.
+bt_rowcond <- function(expr, data, env) {
+  v <- eval(expr, bt_data_mask(data, env))
+  if (!is.logical(v) || length(v) != nrow(data)) {
+    stop("Expression must evaluate to a logical vector with one value per row.", call. = FALSE)
+  }
+  v
+}
+
+# Flag values failing a check: `bad` is the check, NA in `x` passes or fails per `na`.
+bt_flag <- function(bad, x, na) {
+  bad[is.na(bad)] <- FALSE
+  if (na == "fail") bad | is.na(x) else bad & !is.na(x)
 }
 #' Assert that a row-wise condition holds for every row
 #'
 #' @param data A data.frame.
-#' @param condition A logical expression evaluated in the context of `data`.
+#' @param condition A logical expression evaluated in the context of `data`,
+#'   then of the calling frame. A row where it is `NA` fails.
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
 assertrows <- function(data, condition) {
   df <- bt_as_data_frame(data)
-  cond <- bt_eval_logical(substitute(condition), df, nrow(df))
-  if (!all(cond)) stop("Some rows failed the assertion.", call. = FALSE)
+  cond <- bt_rowcond(substitute(condition), df, parent.frame())
+  if (!all(cond %in% TRUE)) stop("Some rows failed the assertion.", call. = FALSE)
   invisible(data)
 }
 #' Assert that a column only contains allowed values
@@ -2588,14 +2698,19 @@ assertrows <- function(data, condition) {
 #' @param data A data.frame.
 #' @param column Name of a single column.
 #' @param allowed Vector of permitted values.
+#' @param na How a missing value is judged: `"pass"` (default, ignored) or
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
-assertvalues <- function(data, column, allowed) {
+assertvalues <- function(data, column, allowed, na = c("pass", "fail")) {
   df <- bt_as_data_frame(data)
   column <- bt_resolve_cols(df, column)
   if (length(column) != 1L) stop("`column` must be one column.", call. = FALSE)
-  bad <- !df[[column]] %in% allowed & !is.na(df[[column]])
+  x <- df[[column]]
+  bad <- bt_flag(!x %in% allowed, x, match.arg(na))
   if (any(bad)) stop("Some values are not allowed.", call. = FALSE)
   invisible(data)
 }
@@ -2605,28 +2720,43 @@ assertvalues <- function(data, column, allowed) {
 #' @param column Name of a single column.
 #' @param lower Lower bound.
 #' @param upper Upper bound.
+#' @param na How a missing value is judged: `"pass"` (default, ignored) or
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
-assertrange <- function(data, column, lower, upper) {
+assertrange <- function(data, column, lower, upper, na = c("pass", "fail")) {
   df <- bt_as_data_frame(data)
   column <- bt_resolve_cols(df, column)
   x <- df[[column]]
-  if (any(!is.na(x) & (x < lower | x > upper))) stop("Values out of range.", call. = FALSE)
+  if (any(bt_flag(x < lower | x > upper, x, match.arg(na)))) stop("Values out of range.", call. = FALSE)
   invisible(data)
 }
 #' Assert that a column has an expected class
 #'
 #' @param data A data.frame.
-#' @param column Name of a single column.
+#' @param column Name of a single column, or a named character vector
+#'   `c(col = "class")` checking several columns at once (then omit `class`).
 #' @param class Class name to check against.
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
+#' @examples
+#' d <- data.frame(v = 1, g = "a")
+#' asserttype(d, "v", "numeric")
+#' asserttype(d, c(v = "numeric", g = "character"))
 asserttype <- function(data, column, class) {
   df <- bt_as_data_frame(data)
+  if (missing(class)) { class <- unname(column); column <- names(column) }
   column <- bt_resolve_cols(df, column)
-  if (!inherits(df[[column]], class)) stop("Unexpected type.", call. = FALSE)
+  ok <- mapply(\(cl, nm) inherits(df[[nm]], cl), class, column)
+  if (!all(ok)) {
+    got <- vapply(column[!ok], \(nm) bt_mode(df[[nm]]), character(1))
+    stop("Unexpected type: ", paste(sprintf("`%s` is %s, not %s", column[!ok], got, class[!ok]),
+                                    collapse = "; "), ".", call. = FALSE)
+  }
   invisible(data)
 }
 #' Assert that selected columns are unique
@@ -2644,39 +2774,57 @@ assertunique <- function(data, cols) {
 #'
 #' @param data A data.frame.
 #' @param cols Character vector of column names.
+#' @param blank Treat blank strings (`""` or whitespace only) as missing.
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
-assertcomplete <- function(data, cols = NULL) {
+assertcomplete <- function(data, cols = NULL, blank = TRUE) {
   df <- bt_as_data_frame(data)
   if (!is.null(cols)) df <- df[, bt_resolve_cols(df, cols), drop = FALSE]
-  if (any(!stats::complete.cases(df))) stop("Missing values found.", call. = FALSE)
+  miss <- vapply(df, \(x) {
+    if (blank && (is.character(x) || is.factor(x))) bt_is_blank(x) else is.na(x)
+  }, logical(nrow(df)))
+  miss <- matrix(miss, nrow(df))
+  if (any(miss)) {
+    stop(sprintf("Missing values found in %d row(s), column(s): %s.", sum(rowSums(miss) > 0),
+                 paste(names(df)[colSums(miss) > 0], collapse = ", ")), call. = FALSE)
+  }
   invisible(data)
 }
 #' Rows that fail a condition
 #'
 #' @param data A data.frame.
-#' @param condition A logical expression evaluated in the context of `data`.
+#' @param condition A logical expression evaluated in the context of `data`,
+#'   then of the calling frame.
+#' @param na How a row where `condition` is `NA` is judged: `"fail"` (default,
+#'   the row is returned) or `"pass"` (the row is left out). The default is
+#'   `"fail"`, as in [assertrows()], because an edit check should not silently
+#'   drop rows it cannot evaluate.
 #'
-#' @return The rows of `data` for which `condition` is not `TRUE`.
+#' @return The rows of `data` for which `condition` is `FALSE` (and `NA` when
+#'   `na = "fail"`).
 #' @export
-invalidrows <- function(data, condition) {
+invalidrows <- function(data, condition, na = c("fail", "pass")) {
   df <- bt_as_data_frame(data)
-  cond <- bt_eval_logical(substitute(condition), df, nrow(df))
-  bt_as_data_table(df[!cond, , drop = FALSE])
+  cond <- bt_rowcond(substitute(condition), df, parent.frame())
+  bt_as_data_table(df[bt_flag(!cond, cond, match.arg(na)), , drop = FALSE])
 }
 #' Rows whose value is not in the allowed set
 #'
 #' @param data A data.frame.
 #' @param column Name of a single column.
 #' @param allowed Vector of permitted values.
+#' @param na How a missing value is judged: `"pass"` (default, ignored) or
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return The rows of `data` with disallowed values.
 #' @export
-invalidvalues <- function(data, column, allowed) {
+invalidvalues <- function(data, column, allowed, na = c("pass", "fail")) {
   df <- bt_as_data_frame(data)
-  column <- bt_resolve_cols(df, column)
-  bt_as_data_table(df[!df[[column]] %in% allowed & !is.na(df[[column]]), , drop = FALSE])
+  x <- df[[bt_resolve_cols(df, column)]]
+  bt_as_data_table(df[bt_flag(!x %in% allowed, x, match.arg(na)), , drop = FALSE])
 }
 #' Rows whose value falls outside a range
 #'
@@ -2684,13 +2832,17 @@ invalidvalues <- function(data, column, allowed) {
 #' @param column Name of a single column.
 #' @param lower Lower bound.
 #' @param upper Upper bound.
+#' @param na How a missing value is judged: `"pass"` (default, ignored) or
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return The rows of `data` outside `[lower, upper]`.
 #' @export
-outofrange <- function(data, column, lower, upper) {
+outofrange <- function(data, column, lower, upper, na = c("pass", "fail")) {
   df <- bt_as_data_frame(data)
-  column <- bt_resolve_cols(df, column)
-  bt_as_data_table(df[!is.na(df[[column]]) & (df[[column]] < lower | df[[column]] > upper), , drop = FALSE])
+  x <- df[[bt_resolve_cols(df, column)]]
+  bt_as_data_table(df[bt_flag(x < lower | x > upper, x, match.arg(na)), , drop = FALSE])
 }
 #' Compare two tables for equality
 #'
@@ -2718,23 +2870,21 @@ equaldata <- function(x, y, ignoreorder = FALSE, ignorerownames = TRUE, toleranc
 #' @return A single logical value.
 #' @export
 sameschema <- function(x, y) identical(names(bt_as_data_frame(x)), names(bt_as_data_frame(y)))
-#' Compare the schemas of two tables
+#' Compare column names and classes of two tables
 #'
-#' @param x An atomic vector.
-#' @param y An atomic vector, data.frame, or basetable, depending on the function.
+#' @param x,y Data frames or basetables to compare.
 #'
-#' @return A basetable describing shared and differing columns/types.
+#' @return A basetable with one row per column of either table: `in_x`,
+#'   `in_y`, and the column class (first element of [class()], so a `Date`
+#'   shows as `"Date"`) in `type_x` and `type_y`.
 #' @export
 compareschema <- function(x, y) {
   x_df <- bt_as_data_frame(x); y_df <- bt_as_data_frame(y)
   cols <- union(names(x_df), names(y_df))
+  cl <- \(df) vapply(cols, \(nm) if (nm %in% names(df)) bt_mode(df[[nm]]) else NA_character_, "")
   bt_as_data_table(data.frame(
-    column = cols,
-    in_x = cols %in% names(x_df),
-    in_y = cols %in% names(y_df),
-    type_x = vapply(cols, function(nm) if (nm %in% names(x_df)) typeof(x_df[[nm]]) else NA_character_, character(1)),
-    type_y = vapply(cols, function(nm) if (nm %in% names(y_df)) typeof(y_df[[nm]]) else NA_character_, character(1)),
-    stringsAsFactors = FALSE
+    column = cols, in_x = cols %in% names(x_df), in_y = cols %in% names(y_df),
+    type_x = cl(x_df), type_y = cl(y_df), stringsAsFactors = FALSE
   ))
 }
 #' Rows present in `new` but not in `old`

@@ -9,7 +9,8 @@ assertrows(data, condition)
 \arguments{
 \item{data}{A data.frame.}
 
-\item{condition}{A logical expression evaluated in the context of \code{data}.}
+\item{condition}{A logical expression evaluated in the context of \code{data},
+then of the calling frame. A row where it is \code{NA} fails.}
 }
 \value{
 \code{data}, invisibly, if the assertion passes.

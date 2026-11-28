@@ -11,7 +11,8 @@ replacecols(data, cols, values)
 
 \item{cols}{Character vector of column names.}
 
-\item{values}{Vector or list of replacement values.}
+\item{values}{Vector or list of replacement values, or a function applied
+to each selected column.}
 }
 \value{
 \code{data} with the selected columns replaced.

@@ -9,7 +9,8 @@ asserttype(data, column, class)
 \arguments{
 \item{data}{A data.frame.}
 
-\item{column}{Name of a single column.}
+\item{column}{Name of a single column, or a named character vector
+\code{c(col = "class")} checking several columns at once (then omit \code{class}).}
 
 \item{class}{Class name to check against.}
 }
@@ -18,4 +19,9 @@ asserttype(data, column, class)
 }
 \description{
 Assert that a column has an expected class
+}
+\examples{
+d <- data.frame(v = 1, g = "a")
+asserttype(d, "v", "numeric")
+asserttype(d, c(v = "numeric", g = "character"))
 }

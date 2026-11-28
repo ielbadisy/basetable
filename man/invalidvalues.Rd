@@ -4,7 +4,7 @@
 \alias{invalidvalues}
 \title{Rows whose value is not in the allowed set}
 \usage{
-invalidvalues(data, column, allowed)
+invalidvalues(data, column, allowed, na = c("pass", "fail"))
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -12,6 +12,11 @@ invalidvalues(data, column, allowed)
 \item{column}{Name of a single column.}
 
 \item{allowed}{Vector of permitted values.}
+
+\item{na}{How a missing value is judged: \code{"pass"} (default, ignored) or
+\code{"fail"} (treated as a violation). The default is \code{"pass"} because this
+check is about values that are present; missingness is checked by
+\code{\link[=assertcomplete]{assertcomplete()}}.}
 }
 \value{
 The rows of \code{data} with disallowed values.

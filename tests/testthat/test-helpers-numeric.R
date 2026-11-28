@@ -151,7 +151,7 @@ test_that("unite pastes columns and honors na.rm", {
 
 test_that("separate splits a column into fixed-width parts", {
   data <- data.frame(col = c("a-b-c", "d-e"), stringsAsFactors = FALSE)
-  out <- separate(data, column = "col", into = c("p1", "p2", "p3"), sep = "-")
+  out <- separate(data, column = "col", into = c("p1", "p2", "p3"), sep = "-", fill = "right")
 
   expect_equal(out$p1, c("a", "d"))
   expect_equal(out$p2, c("b", "e"))
@@ -255,7 +255,7 @@ test_that("samplerows/samplefrac with by sample within each group", {
   expect_equal(as.integer(table(s$g)), c(2L, 2L, 2L))
   expect_false(is.unsorted(s$x))                 # original order preserved
 
-  capped <- samplerows(d, 100, by = "g")        # n above a group size caps
+  expect_warning(capped <- samplerows(d, 100, by = "g"), "exceeds")  # caps with a warning
   expect_equal(nrow(capped), nrow(d))
 
   f <- samplefrac(d, 0.5, by = "g")

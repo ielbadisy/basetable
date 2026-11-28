@@ -12,12 +12,16 @@ samplerows(data, n, by = NULL)
 \item{n}{Integer count.}
 
 \item{by}{Optional character vector of grouping columns; sample \code{n} rows
-within each group (capped at the group size). Sampled rows are returned
-in their original order.}
+within each group.}
 }
 \value{
 A random sample of \code{n} rows.
 }
 \description{
 Sample \code{n} rows without replacement
+}
+\details{
+When \code{n} exceeds the number of rows (or a group size, with \code{by}),
+all those rows are taken and a warning says so. Sampled rows are always
+returned in their original order.
 }

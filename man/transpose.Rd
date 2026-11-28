@@ -10,7 +10,9 @@ transpose(data)
 \item{data}{A data.frame.}
 }
 \value{
-A transposed basetable.
+A transposed basetable. Its first column, \code{column}, holds the
+input column names; the other columns are named from the input row
+names (\code{V1}, \code{V2}, ... when these are the default row numbers).
 }
 \description{
 Transpose a table

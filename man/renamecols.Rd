@@ -9,12 +9,14 @@ renamecols(data, ...)
 \arguments{
 \item{data}{A data.frame.}
 
-\item{...}{Named rename expressions, as \code{new = old}.}
+\item{...}{Named rename expressions, as \code{new = old}, or named character
+vectors \code{c(new = "old")}.}
 }
 \value{
 \code{data} with the named columns renamed.
 }
 \description{
 Rename columns using \code{new = old} pairs. Old column names may be supplied
-as bare names or character strings.
+as bare names or character strings. An unnamed argument may be a named
+character vector \code{c(new = "old")}.
 }

@@ -2,18 +2,18 @@
 % Please edit documentation in R/primitives.R
 \name{compareschema}
 \alias{compareschema}
-\title{Compare the schemas of two tables}
+\title{Compare column names and classes of two tables}
 \usage{
 compareschema(x, y)
 }
 \arguments{
-\item{x}{An atomic vector.}
-
-\item{y}{An atomic vector, data.frame, or basetable, depending on the function.}
+\item{x, y}{Data frames or basetables to compare.}
 }
 \value{
-A basetable describing shared and differing columns/types.
+A basetable with one row per column of either table: \code{in_x},
+\code{in_y}, and the column class (first element of \code{\link[=class]{class()}}, so a \code{Date}
+shows as \code{"Date"}) in \code{type_x} and \code{type_y}.
 }
 \description{
-Compare the schemas of two tables
+Compare column names and classes of two tables
 }

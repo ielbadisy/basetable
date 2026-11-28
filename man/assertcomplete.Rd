@@ -4,12 +4,14 @@
 \alias{assertcomplete}
 \title{Assert that there are no missing values}
 \usage{
-assertcomplete(data, cols = NULL)
+assertcomplete(data, cols = NULL, blank = TRUE)
 }
 \arguments{
 \item{data}{A data.frame.}
 
 \item{cols}{Character vector of column names.}
+
+\item{blank}{Treat blank strings (\code{""} or whitespace only) as missing.}
 }
 \value{
 \code{data}, invisibly, if the assertion passes.

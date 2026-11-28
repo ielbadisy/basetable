@@ -9,7 +9,8 @@ reorderlevels(x, by)
 \arguments{
 \item{x}{An atomic vector.}
 
-\item{by}{Character vector of column names identifying groups or join keys.}
+\item{by}{Levels to put first, in this order. Levels not listed keep their
+relative order after them.}
 }
 \value{
 A factor with reordered levels.

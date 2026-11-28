@@ -4,10 +4,13 @@
 \alias{rownames}
 \title{Row names}
 \usage{
-rownames(data)
+rownames(data, ...)
 }
 \arguments{
-\item{data}{A data.frame.}
+\item{data}{A data.frame. Any other object (a matrix, say) goes to
+\code{\link[base:colnames]{base::rownames()}}.}
+
+\item{...}{Arguments of \code{\link[base:colnames]{base::rownames()}} only.}
 }
 \value{
 A character vector of row names.

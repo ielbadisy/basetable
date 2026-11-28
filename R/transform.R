@@ -74,11 +74,16 @@ within <- function(data, expr, ...) {
     return(bt_call_base(sys.call(), quote(base::within), parent.frame()))
   }
   df <- bt_as_data_frame(data)
-  env <- list2env(as.list(df), parent = parent.frame())
+  # unhashed env: as.list() then returns new variables in the order base::within() uses
+  env <- list2env(as.list(df), envir = new.env(hash = FALSE, parent = parent.frame()))
   eval(substitute(expr), envir = env)
   out <- as.list.environment(env, all.names = TRUE)
-  out <- out[setdiff(names(out), c("expr", "data", "df", "env"))]
-  out <- out[vapply(out, function(x) length(x) == nrow(df) || is.null(x), logical(1))]
   out <- out[!vapply(out, is.null, logical(1))]
-  bt_as_data_table(as.data.frame(out, stringsAsFactors = FALSE))
+  new <- setdiff(names(out), names(df))
+  # new objects that are not one value per row are temporaries, not columns
+  new <- new[vapply(out[new], \(x) length(x) == nrow(df), logical(1))]
+  df <- df[intersect(names(df), names(out))]
+  df[new] <- out[new]
+  for (nm in setdiff(names(df), new)) df[[nm]] <- out[[nm]]
+  bt_as_data_table(df)
 }

@@ -4,7 +4,7 @@
 \alias{outofrange}
 \title{Rows whose value falls outside a range}
 \usage{
-outofrange(data, column, lower, upper)
+outofrange(data, column, lower, upper, na = c("pass", "fail"))
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -14,6 +14,11 @@ outofrange(data, column, lower, upper)
 \item{lower}{Lower bound.}
 
 \item{upper}{Upper bound.}
+
+\item{na}{How a missing value is judged: \code{"pass"} (default, ignored) or
+\code{"fail"} (treated as a violation). The default is \code{"pass"} because this
+check is about values that are present; missingness is checked by
+\code{\link[=assertcomplete]{assertcomplete()}}.}
 }
 \value{
 The rows of \code{data} outside \verb{[lower, upper]}.

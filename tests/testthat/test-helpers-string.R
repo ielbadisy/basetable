@@ -79,7 +79,7 @@ test_that("recode/collapse/lump/factor-level helpers", {
   )
   expect_equal(
     collapselevels(factor(c("cat", "dog", "bird")), list(pet = c("cat", "dog"))),
-    c("pet", "pet", "bird")
+    factor(c("pet", "pet", "bird"), levels = c("bird", "pet"))
   )
 
   x <- rep(c("a", "b", "c", "d"), c(10, 5, 3, 1))

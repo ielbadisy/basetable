@@ -2,7 +2,7 @@
 % Please edit documentation in R/primitives.R
 \name{duplicatekeys}
 \alias{duplicatekeys}
-\title{Duplicated key combinations}
+\title{Duplicated key combinations (deprecated)}
 \usage{
 duplicatekeys(data, by)
 }
@@ -15,5 +15,6 @@ duplicatekeys(data, by)
 See \code{\link[=duplicatedkeys]{duplicatedkeys()}}.
 }
 \description{
-Duplicated key combinations
+Deprecated: use \code{\link[=duplicatedkeys]{duplicatedkeys()}}.
 }
+\keyword{internal}
