@@ -2,7 +2,7 @@
 % Please edit documentation in R/primitives.R
 \name{changedrows}
 \alias{changedrows}
-\title{Rows whose key appears in both tables}
+\title{Rows whose values changed between two snapshots}
 \usage{
 changedrows(old, new, by = NULL)
 }
@@ -11,11 +11,13 @@ changedrows(old, new, by = NULL)
 
 \item{new}{Updated data.frame ("after" state), or replacement values when used for value substitution.}
 
-\item{by}{Character vector of column names identifying groups or join keys.}
+\item{by}{Character vector of key columns; keys must be unique in \code{old}
+and in \code{new}.}
 }
 \value{
-The matched rows from both tables, suffixed \code{.old}/\code{.new}.
+The rows whose key is in both tables and whose shared columns
+differ, with both versions suffixed \code{.old}/\code{.new}.
 }
 \description{
-Rows whose key appears in both tables
+Rows whose values changed between two snapshots
 }

@@ -602,14 +602,23 @@ leadvalue <- function(x, n = 1L, default = NA) {
   c(utils::tail(x, -n), rep(default, n))
 }
 
-#' Lagged difference
+#' Lagged difference, or row difference of two tables
 #'
-#' @param x An atomic vector.
-#' @param lag Lag used for the difference.
+#' With a vector, the lagged difference `x[i] - x[i - lag]`, padded with `NA`.
+#' With a data frame, the rows of `x` absent from a second table: then the
+#' second argument is that table and the call is [diffrows()].
 #'
-#' @return A numeric vector of differences.
+#' @param x An atomic vector, or a data frame.
+#' @param lag Lag used for the difference; a data frame `y` when `x` is one.
+#' @param by With data frames, key columns passed to [diffrows()].
+#'
+#' @return A numeric vector of differences, or a basetable of rows.
+#' @examples
+#' difference(c(1, 3, 6))
+#' difference(data.frame(id = 1:3), data.frame(id = 2))
 #' @export
-difference <- function(x, lag = 1L) {
+difference <- function(x, lag = 1L, by = NULL) {
+  if (is.data.frame(x)) return(diffrows(x, lag, by = by))
   c(rep(NA, lag), diff(x, lag = lag))
 }
 
@@ -967,14 +976,18 @@ joinrelationship <- function(x, y, by) {
   if (!x_dup && !y_dup) "one-to-one" else if (!x_dup && y_dup) "one-to-many" else if (x_dup && !y_dup) "many-to-one" else "many-to-many"
 }
 
-#' Nearest-key join
+#' Join to the nearest key value
 #'
-#' @param x An atomic vector.
-#' @param y An atomic vector, data.frame, or basetable, depending on the function.
-#' @param by Character vector of column names identifying groups or join keys.
-#' @param tolerance Numeric join/comparison tolerance.
+#' Join each row of `x` to the row of `y` whose last key is closest, the
+#' other keys matching exactly: [rollingmerge()] with `direction = "nearest"`.
 #'
-#' @return See [rollingmerge()].
+#' @param x,y Data frames or basetables to join.
+#' @param by Character vector of join columns; the last is matched to its
+#'   nearest value.
+#' @param tolerance Maximum distance allowed for a match.
+#'
+#' @return See [rollingmerge()]; the matched `y` key comes back suffixed
+#'   (e.g. `t.y`).
 #' @export
 nearestmerge <- function(x, y, by, tolerance = Inf) {
   rollingmerge(x, y, by = by, direction = "nearest", tolerance = tolerance)
@@ -1065,7 +1078,16 @@ bt_all_row_cols <- function(x, y) {
 #' @param y An atomic vector, data.frame, or basetable, depending on the function.
 #' @param by Character vector of column names identifying groups or join keys.
 #'
+#' @details With `by = NULL`, the comparison is [identical()] on the two tables
+#'   as data frames: row order, column order, types and attributes must all
+#'   agree. Supply `by` to compare the rows as sets: both tables are ordered
+#'   on `by` (then the other columns) and compared with [all.equal()]
+#'   ignoring attributes, so row order and row names do not matter.
 #' @return A single logical value.
+#' @examples
+#' a <- data.frame(id = 1:2, v = c("x", "y"))
+#' equalrows(a, a[2:1, ])            # FALSE: row order differs
+#' equalrows(a, a[2:1, ], by = "id") # TRUE
 #' @export
 equalrows <- function(x, y, by = NULL) {
   x_df <- bt_as_data_frame(x); y_df <- bt_as_data_frame(y)
@@ -2499,18 +2521,25 @@ addedrows <- function(old, new, by = NULL) {
 #' @return The removed rows.
 #' @export
 removedrows <- function(old, new, by = NULL) addedrows(new, old, by = by)
-#' Rows whose key appears in both tables
+#' Rows whose values changed between two snapshots
 #'
 #' @param old Baseline data.frame ("before" state).
 #' @param new Updated data.frame ("after" state), or replacement values when used for value substitution.
-#' @param by Character vector of column names identifying groups or join keys.
+#' @param by Character vector of key columns; keys must be unique in `old`
+#'   and in `new`.
 #'
-#' @return The matched rows from both tables, suffixed `.old`/`.new`.
+#' @return The rows whose key is in both tables and whose shared columns
+#'   differ, with both versions suffixed `.old`/`.new`.
 #' @export
 changedrows <- function(old, new, by = NULL) {
   old_df <- bt_as_data_frame(old); new_df <- bt_as_data_frame(new)
   if (is.null(by)) return(bt_as_data_table(setdiff(rbind(old_df, new_df), intersect(old_df, new_df))))
   by <- bt_resolve_cols(old_df, by); bt_resolve_cols(new_df, by)
+  dup <- c(old = anyDuplicated(old_df[by]) > 0L, new = anyDuplicated(new_df[by]) > 0L)
+  if (any(dup)) {
+    stop("Duplicated keys (", paste(by, collapse = ", "), ") in `",
+         paste(names(dup)[dup], collapse = "` and `"), "`; keys must be unique.", call. = FALSE)
+  }
 
   merged <- bt_as_data_frame(merge(old_df, new_df, by = by, suffixes = c(".old", ".new"), all = FALSE))
   compare_cols <- intersect(setdiff(names(old_df), by), setdiff(names(new_df), by))

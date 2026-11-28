@@ -19,3 +19,15 @@ A single logical value.
 \description{
 Compare two tables' rows for equality
 }
+\details{
+With \code{by = NULL}, the comparison is \code{\link[=identical]{identical()}} on the two tables
+as data frames: row order, column order, types and attributes must all
+agree. Supply \code{by} to compare the rows as sets: both tables are ordered
+on \code{by} (then the other columns) and compared with \code{\link[=all.equal]{all.equal()}}
+ignoring attributes, so row order and row names do not matter.
+}
+\examples{
+a <- data.frame(id = 1:2, v = c("x", "y"))
+equalrows(a, a[2:1, ])            # FALSE: row order differs
+equalrows(a, a[2:1, ], by = "id") # TRUE
+}

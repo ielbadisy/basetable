@@ -162,23 +162,20 @@ bt_rolling_join <- function(x, y, exact = character(0), x_roll, y_roll,
   ))
 }
 
-# Errors when a shared column name carries different classes across inputs.
+# Errors when shared column names carry different classes across inputs,
+# listing every conflicting column with the first input of each class.
 bt_assert_no_type_conflicts <- function(dfs) {
-  seen <- list()
-  for (i in seq_along(dfs)) {
-    df <- dfs[[i]]
-    for (nm in names(df)) {
-      cls <- class(df[[nm]])[1L]
-      prior <- seen[[nm]]
-      if (is.null(prior)) {
-        seen[[nm]] <- list(class = cls, input = i)
-      } else if (!identical(prior$class, cls)) {
-        stop(sprintf(
-          "Column `%s` has conflicting types across inputs: `%s` (input %d) vs `%s` (input %d). Use typeconflict = \"coerce\" to allow automatic coercion.",
-          nm, prior$class, prior$input, cls, i
-        ), call. = FALSE)
-      }
-    }
+  cls <- do.call(rbind, lapply(seq_along(dfs), \(i) {
+    d <- dfs[[i]]
+    data.frame(nm = names(d), cls = vapply(d, \(v) class(v)[1L], ""), i = rep(i, length(d)))
+  }))
+  cls <- cls[!duplicated(cls[c("nm", "cls")]), ]
+  bad <- unique(cls$nm[duplicated(cls$nm)])
+  if (length(bad)) {
+    msg <- vapply(bad, \(b) with(cls[cls$nm == b, ], paste0(
+      "`", b, "`: ", paste0("`", cls, "` (input ", i, ")", collapse = " vs "))), "")
+    stop("Columns with conflicting types across inputs: ", paste(msg, collapse = "; "),
+         ". Use typeconflict = \"coerce\" to allow automatic coercion.", call. = FALSE)
   }
   invisible(TRUE)
 }

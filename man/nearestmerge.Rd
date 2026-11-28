@@ -2,22 +2,23 @@
 % Please edit documentation in R/primitives.R
 \name{nearestmerge}
 \alias{nearestmerge}
-\title{Nearest-key join}
+\title{Join to the nearest key value}
 \usage{
 nearestmerge(x, y, by, tolerance = Inf)
 }
 \arguments{
-\item{x}{An atomic vector.}
+\item{x, y}{Data frames or basetables to join.}
 
-\item{y}{An atomic vector, data.frame, or basetable, depending on the function.}
+\item{by}{Character vector of join columns; the last is matched to its
+nearest value.}
 
-\item{by}{Character vector of column names identifying groups or join keys.}
-
-\item{tolerance}{Numeric join/comparison tolerance.}
+\item{tolerance}{Maximum distance allowed for a match.}
 }
 \value{
-See \code{\link[=rollingmerge]{rollingmerge()}}.
+See \code{\link[=rollingmerge]{rollingmerge()}}; the matched \code{y} key comes back suffixed
+(e.g. \code{t.y}).
 }
 \description{
-Nearest-key join
+Join each row of \code{x} to the row of \code{y} whose last key is closest, the
+other keys matching exactly: \code{\link[=rollingmerge]{rollingmerge()}} with \code{direction = "nearest"}.
 }
