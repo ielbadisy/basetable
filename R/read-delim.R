@@ -34,6 +34,9 @@
 #' @param lazy Logical; return numeric columns as lazily-parsed ALTREP vectors.
 #' @param n_threads Number of worker threads for the eager numeric fill.
 #' @param as Return `"data.frame"` (default) or `"basetable"`.
+#' @param encoding Encoding of the file, any name [iconv()] knows (`"latin1"`,
+#'   `"CP1252"`, ...). Character columns and names are converted to UTF-8.
+#'   The default `"UTF-8"` reads the bytes as they are.
 #'
 #' @return A data.frame.
 #' @export
@@ -41,6 +44,8 @@
 #' p <- tempfile(fileext = ".csv")
 #' write.csv(head(iris), p, row.names = FALSE)
 #' btread(p)
+#' btread(p, header = FALSE, skip = 1, col_names = names(iris),
+#'        col_select = c("Species", "Sepal.Length"))
 btread <- function(file,
                     delim = NULL,
                     header = TRUE,
@@ -56,7 +61,8 @@ btread <- function(file,
                     guess_max = 10000,
                     lazy = FALSE,
                     n_threads = bt_default_threads(),
-                    as = c("data.frame", "basetable")) {
+                    as = c("data.frame", "basetable"),
+                    encoding = "UTF-8") {
   as <- match.arg(as)
   stopifnot(length(file) == 1L, is.character(file))
   file <- path.expand(file)
@@ -76,7 +82,8 @@ btread <- function(file,
   header_names <- NULL
   if (!is.null(col_select) && is.character(col_select) ||
       (!is.null(col_types) && !is.null(names(col_types)))) {
-    header_names <- bt_peek_header(file, delim_chr, quote, skip, header)
+    header_names <- if (!isTRUE(header) && !is.null(col_names)) col_names
+                    else bt_peek_header(file, delim_chr, quote, skip, header)
   }
 
   col_select_int <- NULL
@@ -124,6 +131,11 @@ btread <- function(file,
                col_select_int,
                isTRUE(lazy))
 
+  if (!toupper(encoding) %in% c("UTF-8", "UTF8")) {
+    utf8 <- \(x) iconv(x, encoding, "UTF-8")
+    names(out) <- utf8(names(out))
+    for (j in which(vapply(out, is.character, logical(1)))) out[[j]] <- utf8(out[[j]])
+  }
   if (as == "basetable") {
     out <- bt_as_data_table(out)
   }

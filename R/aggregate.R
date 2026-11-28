@@ -6,8 +6,8 @@
 #' @param data A data frame, or a single path to a delimited text file for the fused one-pass file mode.
 #' @param by Character vector of grouping columns.
 #' @param value Optional character vector of value columns to summarize.
-#' @param fun Summary function applied to each value column. In file mode this is one or more of \code{"sum"}, \code{"mean"}, \code{"var"}, \code{"sd"}, \code{"min"}, \code{"max"}, \code{"n"} and defaults to \code{"sum"}.
-#' @param ... Additional arguments passed to \code{fun}; in file mode, reader options such as \code{where}, \code{delim}, \code{n_threads}.
+#' @param fun Summary function applied to each value column. In file mode this is one or more of \code{"sum"}, \code{"mean"}, \code{"var"}, \code{"sd"}, \code{"min"}, \code{"max"}, \code{"n"}, given as strings or as the functions themselves (\code{mean}, \code{list(mean, sd)}), and defaults to \code{"sum"}.
+#' @param ... Additional arguments passed to \code{fun}; in file mode, reader options such as \code{where}, \code{delim}, \code{n_threads}, and \code{col_types} (a named vector typing the \code{by} columns, e.g. \code{c(id = "character")}).
 #' @param na.rm Whether to remove missing values before summarizing (defaults to \code{TRUE} in file mode). A custom \code{fun} receives \code{na.rm} when it has an \code{na.rm} argument, or through \code{...} when \code{na.rm} is set explicitly.
 #' @param sort Whether to sort output rows by group.
 #' @details basetable's `aggregate()` masks [stats::aggregate()] when the
@@ -31,7 +31,7 @@ aggregate <- function(data, by, value = NULL, fun, ..., na.rm = FALSE, sort = TR
     return(aggregate_from_file(
       data, by = by, value = value,
       fun = if (missing(fun)) "sum" else fun,
-      na.rm = if (missing(na.rm)) TRUE else na.rm, ...
+      na.rm = if (missing(na.rm)) TRUE else na.rm, sort = sort, ...
     ))
   }
   df <- bt_as_data_frame(data)
