@@ -4,7 +4,7 @@
 \alias{invalidrows}
 \title{Rows that fail a condition}
 \usage{
-invalidrows(data, condition, na = c("pass", "fail"))
+invalidrows(data, condition, na = c("fail", "pass"))
 }
 \arguments{
 \item{data}{A data.frame.}
@@ -12,8 +12,10 @@ invalidrows(data, condition, na = c("pass", "fail"))
 \item{condition}{A logical expression evaluated in the context of \code{data},
 then of the calling frame.}
 
-\item{na}{How a row where \code{condition} is \code{NA} is judged: \code{"pass"} (default, ignored) or
-\code{"fail"} (treated as a violation).}
+\item{na}{How a row where \code{condition} is \code{NA} is judged: \code{"fail"} (default,
+the row is returned) or \code{"pass"} (the row is left out). The default is
+\code{"fail"}, as in \code{\link[=assertrows]{assertrows()}}, because an edit check should not silently
+drop rows it cannot evaluate.}
 }
 \value{
 The rows of \code{data} for which \code{condition} is \code{FALSE} (and \code{NA} when

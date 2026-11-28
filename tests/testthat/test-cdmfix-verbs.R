@@ -68,8 +68,8 @@ test_that("#31 na = 'pass'/'fail' across the check family", {
   expect_equal(outofrange(d, "x", 0, 10, na = "fail")$x, c(NA, 50))
   expect_equal(invalidvalues(d, "s", "a")$s, "z")
   expect_equal(invalidvalues(d, "s", "a", na = "fail")$s, c(NA, "z"))
-  expect_equal(invalidrows(d, x < 10)$x, 50)
-  expect_equal(invalidrows(d, x < 10, na = "fail")$x, c(NA, 50))
+  expect_equal(invalidrows(d, x < 10)$x, c(NA, 50))
+  expect_equal(invalidrows(d, x < 10, na = "pass")$x, 50)
 })
 
 test_that("#32 colnames/rownames: base result on a matrix", {

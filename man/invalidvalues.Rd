@@ -14,7 +14,9 @@ invalidvalues(data, column, allowed, na = c("pass", "fail"))
 \item{allowed}{Vector of permitted values.}
 
 \item{na}{How a missing value is judged: \code{"pass"} (default, ignored) or
-\code{"fail"} (treated as a violation).}
+\code{"fail"} (treated as a violation). The default is \code{"pass"} because this
+check is about values that are present; missingness is checked by
+\code{\link[=assertcomplete]{assertcomplete()}}.}
 }
 \value{
 The rows of \code{data} with disallowed values.

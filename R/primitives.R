@@ -2699,7 +2699,9 @@ assertrows <- function(data, condition) {
 #' @param column Name of a single column.
 #' @param allowed Vector of permitted values.
 #' @param na How a missing value is judged: `"pass"` (default, ignored) or
-#'   `"fail"` (treated as a violation).
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
@@ -2719,7 +2721,9 @@ assertvalues <- function(data, column, allowed, na = c("pass", "fail")) {
 #' @param lower Lower bound.
 #' @param upper Upper bound.
 #' @param na How a missing value is judged: `"pass"` (default, ignored) or
-#'   `"fail"` (treated as a violation).
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return `data`, invisibly, if the assertion passes.
 #' @export
@@ -2792,13 +2796,15 @@ assertcomplete <- function(data, cols = NULL, blank = TRUE) {
 #' @param data A data.frame.
 #' @param condition A logical expression evaluated in the context of `data`,
 #'   then of the calling frame.
-#' @param na How a row where `condition` is `NA` is judged: `"pass"` (default, ignored) or
-#'   `"fail"` (treated as a violation).
+#' @param na How a row where `condition` is `NA` is judged: `"fail"` (default,
+#'   the row is returned) or `"pass"` (the row is left out). The default is
+#'   `"fail"`, as in [assertrows()], because an edit check should not silently
+#'   drop rows it cannot evaluate.
 #'
 #' @return The rows of `data` for which `condition` is `FALSE` (and `NA` when
 #'   `na = "fail"`).
 #' @export
-invalidrows <- function(data, condition, na = c("pass", "fail")) {
+invalidrows <- function(data, condition, na = c("fail", "pass")) {
   df <- bt_as_data_frame(data)
   cond <- bt_rowcond(substitute(condition), df, parent.frame())
   bt_as_data_table(df[bt_flag(!cond, cond, match.arg(na)), , drop = FALSE])
@@ -2809,7 +2815,9 @@ invalidrows <- function(data, condition, na = c("pass", "fail")) {
 #' @param column Name of a single column.
 #' @param allowed Vector of permitted values.
 #' @param na How a missing value is judged: `"pass"` (default, ignored) or
-#'   `"fail"` (treated as a violation).
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return The rows of `data` with disallowed values.
 #' @export
@@ -2825,7 +2833,9 @@ invalidvalues <- function(data, column, allowed, na = c("pass", "fail")) {
 #' @param lower Lower bound.
 #' @param upper Upper bound.
 #' @param na How a missing value is judged: `"pass"` (default, ignored) or
-#'   `"fail"` (treated as a violation).
+#'   `"fail"` (treated as a violation). The default is `"pass"` because this
+#'   check is about values that are present; missingness is checked by
+#'   [assertcomplete()].
 #'
 #' @return The rows of `data` outside `[lower, upper]`.
 #' @export
