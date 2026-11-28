@@ -50,7 +50,7 @@ test_that("tolong/towide/transpose reshape a table", {
   expect_equal(back$y, wide$y)
 
   t_out <- transpose(data.frame(a = 1:2, b = 3:4))
-  expect_equal(dim(t_out), c(2L, 2L))
+  expect_equal(dim(t_out), c(2L, 3L))
 })
 
 test_that("map/traverse/fold/orderrows work as expected", {

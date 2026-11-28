@@ -2,19 +2,29 @@
 
 #' Column names
 #'
-#' @param data A data.frame.
+#' @param data A data.frame. Any other object (a matrix, say) goes to
+#'   [base::colnames()].
+#' @param ... Arguments of [base::colnames()] only.
 #'
 #' @return A character vector of column names.
 #' @export
-colnames <- function(data) names(bt_as_data_frame(data))
+colnames <- function(data, ...) {
+  if (!is.data.frame(data)) return(base::colnames(data, ...))
+  names(bt_as_data_frame(data))
+}
 
 #' Row names
 #'
-#' @param data A data.frame.
+#' @param data A data.frame. Any other object (a matrix, say) goes to
+#'   [base::rownames()].
+#' @param ... Arguments of [base::rownames()] only.
 #'
 #' @return A character vector of row names.
 #' @export
-rownames <- function(data) base::rownames(bt_as_data_frame(data))
+rownames <- function(data, ...) {
+  if (!is.data.frame(data)) return(base::rownames(data, ...))
+  base::rownames(bt_as_data_frame(data))
+}
 
 #' Column classes
 #'
@@ -31,11 +41,12 @@ classes <- function(data) {
 #'
 #' @param data A data.frame.
 #'
-#' @return A named integer vector of distinct-value counts.
+#' @return A named integer vector of distinct non-missing value counts (`NA`
+#'   is not counted as a value).
 #' @export
 uniques <- function(data) {
   df <- bt_as_data_frame(data)
-  stats::setNames(vapply(df, bt_distinct_n, integer(1)), names(df))
+  stats::setNames(vapply(df, \(x) bt_distinct_n(x[!is.na(x)]), integer(1)), names(df))
 }
 
 #' Distinct-value count (or proportion) per column
@@ -130,14 +141,18 @@ uniquerows <- function(data, cols = NULL, .keep_all = FALSE, ...) {
   bt_engine_unique(data, by = cols, keep_all = .keep_all || is.null(cols))
 }
 
-#' Duplicated key combinations
+#' Duplicated key combinations (deprecated)
+#'
+#' Deprecated: use [duplicatedkeys()].
 #'
 #' @param data A data.frame.
 #' @param by Character vector of column names identifying groups or join keys.
 #'
 #' @return See [duplicatedkeys()].
+#' @keywords internal
 #' @export
 duplicatekeys <- function(data, by) {
+  softdeprecated("duplicatedkeys", parent.frame())
   duplicatedkeys(data, by)
 }
 
@@ -207,10 +222,12 @@ renamewith <- function(data, cols, fun) {
 #' Rename columns
 #'
 #' Rename columns using `new = old` pairs. Old column names may be supplied
-#' as bare names or character strings.
+#' as bare names or character strings. An unnamed argument may be a named
+#' character vector `c(new = "old")`.
 #'
 #' @param data A data.frame.
-#' @param ... Named rename expressions, as `new = old`.
+#' @param ... Named rename expressions, as `new = old`, or named character
+#'   vectors `c(new = "old")`.
 #'
 #' @return `data` with the named columns renamed.
 #' @export
@@ -222,12 +239,18 @@ renamecols <- function(data, ...) {
     return(dt)
   }
 
-  new_names <- names(dots)
-  if (is.null(new_names) || any(!nzchar(new_names))) {
-    stop("All rename expressions must be named as `new = old`.", call. = FALSE)
-  }
-
-  old_names <- vapply(dots, bt_renamecols_old_name, character(1), enclos = parent.frame())
+  env <- parent.frame()
+  nms <- names(dots) %||% character(length(dots))
+  pairs <- lapply(seq_along(dots), \(i) {
+    if (nzchar(nms[[i]])) return(stats::setNames(bt_renamecols_old_name(dots[[i]], env), nms[[i]]))
+    v <- eval(dots[[i]], env)
+    if (!is.character(v) || is.null(names(v)) || any(!nzchar(names(v)))) {
+      stop("All rename expressions must be named as `new = old`.", call. = FALSE)
+    }
+    v
+  })
+  old_names <- unlist(pairs)
+  new_names <- names(old_names)
   old_names <- bt_resolve_cols(dt, old_names)
   names(dt)[match(old_names, names(dt))] <- new_names
   dt
@@ -324,22 +347,25 @@ lastrows <- function(data, n = 1L) {
 #' @param data A data.frame.
 #' @param n Integer count.
 #' @param by Optional character vector of grouping columns; sample `n` rows
-#'   within each group (capped at the group size). Sampled rows are returned
-#'   in their original order.
+#'   within each group.
+#'
+#' @details When `n` exceeds the number of rows (or a group size, with `by`),
+#'   all those rows are taken and a warning says so. Sampled rows are always
+#'   returned in their original order.
 #'
 #' @return A random sample of `n` rows.
 #' @export
 samplerows <- function(data, n, by = NULL) {
   df <- bt_as_data_frame(data)
-  if (is.null(by)) {
-    idx <- sample.int(nrow(df), n)
-    return(bt_as_data_table(df[idx, , drop = FALSE]))
+  n <- as.integer(n)
+  grows <- if (is.null(by)) list(seq_len(nrow(df))) else
+    bt_group_rows(bt_engine_groups(df, bt_resolve_cols(df, by))$id)
+  if (any(lengths(grows) < n)) {
+    warning("`n` exceeds the number of rows", if (!is.null(by)) " in some groups",
+            "; taking all of them.", call. = FALSE)
   }
-  by <- bt_resolve_cols(df, by)
-  grows <- bt_group_rows(bt_engine_groups(df, by)$id)
-  idx <- sort(unlist(lapply(grows, function(g) {
-    g[sample.int(length(g), min(as.integer(n), length(g)))]
-  }), use.names = FALSE))
+  idx <- sort(unlist(lapply(grows, \(g) g[sample.int(length(g), min(n, length(g)))]),
+                     use.names = FALSE))
   bt_as_data_table(df[idx, , drop = FALSE])
 }
 
@@ -924,13 +950,15 @@ applycols <- function(data, cols, fun, ...) {
 #'
 #' @param data A data.frame.
 #' @param cols Character vector of column names.
-#' @param values Vector or list of replacement values.
+#' @param values Vector or list of replacement values, or a function applied
+#'   to each selected column.
 #'
 #' @return `data` with the selected columns replaced.
 #' @export
 replacecols <- function(data, cols, values) {
   df <- bt_as_data_frame(data)
   cols <- bt_resolve_cols(df, cols)
+  if (is.function(values)) values <- lapply(df[cols], values)
   if (length(values) == 1L && is.list(values[[1L]]) && !is.data.frame(values[[1L]])) values <- values[[1L]]
   if (length(values) != length(cols)) stop("`values` must match `cols`.", call. = FALSE)
   for (i in seq_along(cols)) df[[cols[[i]]]] <- values[[i]]
@@ -1249,7 +1277,19 @@ towide <- function(data, names, values, idcols = NULL, fun = NULL, fill = NA) {
               "Supply `fun` to choose a summary.")
       agg <- length
     } else {
-      agg <- function(v) v
+      # one value per cell: index the source so factor, Date and other classes survive
+      nofill <- length(fill) == 1L && is.na(fill)
+      if (is.factor(value_vec) && !nofill) {
+        value_vec <- factor(value_vec, levels = union(levels(value_vec), as.character(fill)))
+      }
+      for (lvl in lvls) {
+        at <- which(name_vec == lvl)
+        idx <- rep(NA_integer_, ng); idx[gid[at]] <- at
+        col <- value_vec[idx]
+        if (!nofill) col[is.na(idx)] <- fill
+        out[[as.character(lvl)]] <- col
+      }
+      return(bt_as_data_table(as.data.frame(out, stringsAsFactors = FALSE, check.names = FALSE)))
     }
   }
 
@@ -1272,24 +1312,49 @@ towide <- function(data, names, values, idcols = NULL, fun = NULL, fill = NA) {
 #' @param data A data.frame.
 #' @param column Name of a single column.
 #' @param into Names of the columns produced by splitting.
-#' @param sep Separator string.
+#' @param sep Separator: a literal string, or a regular expression when
+#'   `fixed = FALSE`.
 #' @param remove Drop the source column(s) after the operation.
-#' @param extra How to handle extra pieces beyond `into`.
-#' @param fill Value used for positions where no window/result is available.
+#' @param extra What to do with pieces beyond `into`: `"warn"` (drop them
+#'   with a warning), `"drop"` (drop silently) or `"merge"` (keep the rest of
+#'   the string, separators included, in the last column).
+#' @param fill What to do when a value has fewer pieces than `into`:
+#'   `"warn"` (pad with `NA` on the right, with a warning), `"right"` (pad on
+#'   the right) or `"left"` (pad on the left).
+#' @param fixed Treat `sep` as a literal string (default) rather than a
+#'   regular expression.
 #'
 #' @return `data` with `column` split into `into`.
 #' @export
-separate <- function(data, column, into, sep, remove = TRUE, extra = c("warn", "drop", "merge"), fill = c("warn", "left", "right")) {
+separate <- function(data, column, into, sep, remove = TRUE, extra = c("warn", "drop", "merge"),
+                     fill = c("warn", "left", "right"), fixed = TRUE) {
   df <- bt_as_data_frame(data)
   column <- bt_resolve_cols(df, column)
   extra <- match.arg(extra); fill <- match.arg(fill)
-  parts <- strsplit(as.character(df[[column]]), sep, fixed = FALSE)
-  max_len <- length(into)
-  padded <- lapply(parts, function(x) {
-    length(x) <- max_len
-    x
+  k <- length(into)
+  x <- as.character(df[[column]])
+  m <- gregexpr(sep, x, fixed = fixed)
+  parts <- lapply(seq_along(x), \(i) {
+    if (is.na(x[[i]])) return(rep(NA_character_, k))
+    at <- m[[i]]; at <- if (at[[1L]] == -1L) integer() else at
+    if (extra == "merge") at <- utils::head(at, k - 1L)
+    len <- attr(m[[i]], "match.length")[seq_along(at)]
+    substring(x[[i]], c(1L, at + len), c(at - 1L, nchar(x[[i]])))
   })
-  out <- as.data.frame(do.call(rbind, padded), stringsAsFactors = FALSE)
+  np <- lengths(parts)
+  if (extra == "warn" && any(np > k)) {
+    warning(sprintf("`separate()`: %d value(s) had more than %d pieces; extra pieces dropped.",
+                    sum(np > k), k), call. = FALSE)
+  }
+  short <- np < k & !is.na(x)
+  if (fill == "warn" && any(short)) {
+    warning(sprintf("`separate()`: %d value(s) had fewer than %d pieces; padded with NA on the right.",
+                    sum(short), k), call. = FALSE)
+  }
+  padded <- lapply(parts, \(p) {
+    if (length(p) < k && fill == "left") c(rep(NA_character_, k - length(p)), p) else p[seq_len(k)]
+  })
+  out <- as.data.frame(matrix(unlist(padded), ncol = k, byrow = TRUE), stringsAsFactors = FALSE)
   names(out) <- into
   if (remove) df[[column]] <- NULL
   bt_as_data_table(cbind(df, out, stringsAsFactors = FALSE))
@@ -1324,11 +1389,15 @@ unite <- function(data, column, cols, sep = "_", remove = TRUE, na.rm = FALSE) {
 #'
 #' @param data A data.frame.
 #'
-#' @return A transposed basetable.
+#' @return A transposed basetable. Its first column, `column`, holds the
+#'   input column names; the other columns are named from the input row
+#'   names (`V1`, `V2`, ... when these are the default row numbers).
 #' @export
 transpose <- function(data) {
   df <- bt_as_data_frame(data)
-  bt_as_data_table(as.data.frame(t(df), stringsAsFactors = FALSE))
+  out <- as.data.frame(t(df), stringsAsFactors = FALSE)
+  if (.row_names_info(df) < 0L) names(out) <- paste0("V", seq_len(ncol(out)))
+  bt_as_data_table(cbind(data.frame(column = names(df), stringsAsFactors = FALSE), out))
 }
 
 #' Recode matching values to `NA`

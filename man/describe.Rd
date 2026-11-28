@@ -14,7 +14,8 @@ describe(data, cols = NULL, top_n = 3)
 \item{top_n}{Number of most frequent values to show for non-numeric columns.}
 }
 \value{
-A basetable with one row per column.
+A basetable with one row per column. \code{distinct} counts non-missing
+values only; missing values are counted in \code{missing}.
 }
 \description{
 Summarize a table with basic counts, missingness, distinct values, and

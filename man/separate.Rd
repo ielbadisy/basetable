@@ -11,7 +11,8 @@ separate(
   sep,
   remove = TRUE,
   extra = c("warn", "drop", "merge"),
-  fill = c("warn", "left", "right")
+  fill = c("warn", "left", "right"),
+  fixed = TRUE
 )
 }
 \arguments{
@@ -21,13 +22,21 @@ separate(
 
 \item{into}{Names of the columns produced by splitting.}
 
-\item{sep}{Separator string.}
+\item{sep}{Separator: a literal string, or a regular expression when
+\code{fixed = FALSE}.}
 
 \item{remove}{Drop the source column(s) after the operation.}
 
-\item{extra}{How to handle extra pieces beyond \code{into}.}
+\item{extra}{What to do with pieces beyond \code{into}: \code{"warn"} (drop them
+with a warning), \code{"drop"} (drop silently) or \code{"merge"} (keep the rest of
+the string, separators included, in the last column).}
 
-\item{fill}{Value used for positions where no window/result is available.}
+\item{fill}{What to do when a value has fewer pieces than \code{into}:
+\code{"warn"} (pad with \code{NA} on the right, with a warning), \code{"right"} (pad on
+the right) or \code{"left"} (pad on the left).}
+
+\item{fixed}{Treat \code{sep} as a literal string (default) rather than a
+regular expression.}
 }
 \value{
 \code{data} with \code{column} split into \code{into}.

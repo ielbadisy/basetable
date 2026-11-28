@@ -532,21 +532,17 @@ replacevalues(c("a", "b", "c"), old = c("a", "b"), new = c("A", "B"))
 replacewhere(mtcars, cyl == 4, cols = "mpg", value = NA) |> headtail(2)
 ```
 
-## Deduplication: `uniquerows()`, `removeduplicates()`, `duplicaterows()`, `duplicatekeys()`, `duplicatenames()`
+## Deduplication: `uniquerows()`, `removeduplicates()`, `duplicaterows()`, `duplicatedkeys()`, `duplicatenames()`
 
 ```{r}
 dup_df <- data.frame(id = c(1, 1, 2), v = c("a", "b", "c"))
 uniquerows(dup_df, cols = "id")
 removeduplicates(dup_df, by = "id", keep = "first")
 duplicaterows(data.frame(x = c(1, 1, 2)))
-duplicatekeys(dup_df, "id")
-```
-
-`duplicatekeys()` is a convenience alias for `duplicatedkeys()`:
-
-```{r}
 duplicatedkeys(dup_df, "id")
 ```
+
+`duplicatekeys()` is a deprecated alias for `duplicatedkeys()`.
 
 ## Column-name hygiene: `cleannames()`, `repairnames()`, `renamewith()`, `commonnames()`
 

@@ -67,7 +67,8 @@ preview <- function(data, width = getOption("width")) {
 #' @param data A data frame or data table.
 #' @param cols Optional character vector of columns to describe.
 #' @param top_n Number of most frequent values to show for non-numeric columns.
-#' @return A basetable with one row per column.
+#' @return A basetable with one row per column. `distinct` counts non-missing
+#'   values only; missing values are counted in `missing`.
 #' @export
 describe <- function(data, cols = NULL, top_n = 3) {
   df <- bt_as_data_frame(data)
@@ -87,7 +88,7 @@ describe <- function(data, cols = NULL, top_n = 3) {
       n = length(x),
       missing = sum(is.na(x)),
       missing_prop = mean(is.na(x)),
-      distinct = bt_distinct_n(x),
+      distinct = bt_distinct_n(x[!is.na(x)]),
       mean = if (is_num) mean(x, na.rm = TRUE) else NA_real_,
       sd = if (is_num) stats::sd(x, na.rm = TRUE) else NA_real_,
       min = if (is_num) suppressWarnings(min(x, na.rm = TRUE)) else NA_real_,
