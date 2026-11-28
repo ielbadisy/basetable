@@ -11,11 +11,16 @@ parsefailures(x, fun, ...)
 
 \item{fun}{Function applied to each element, column, or group.}
 
-\item{...}{Additional arguments (unused, or passed through depending on the function).}
+\item{...}{Additional arguments (unused, or passed through depending on the function).
+
+Values declared missing through an \code{na} argument passed in \code{...} are not failures.}
 }
 \value{
 A basetable of the failed indices and values.
 }
 \description{
 Rows where parsing failed
+}
+\examples{
+parsefailures(c("72", "ND", "7x"), parseint, na = "ND")
 }

@@ -4,16 +4,29 @@
 \alias{parsecurrency}
 \title{Parse a currency string as a number}
 \usage{
-parsecurrency(x, strict = FALSE)
+parsecurrency(
+  x,
+  strict = FALSE,
+  decimal = ".",
+  grouping = if (decimal == ",") "." else ","
+)
 }
 \arguments{
 \item{x}{An atomic vector.}
 
 \item{strict}{Raise an error if any non-missing value fails to parse.}
+
+\item{decimal, grouping}{Decimal and grouping marks, as in \code{\link[=parsenum]{parsenum()}}.}
 }
 \value{
 A numeric vector.
 }
 \description{
-Parse a currency string as a number
+Removes any currency symbol (\code{$}, the euro and pound signs, and every other Unicode currency
+sign), spaces, and a currency code or abbreviation written before or after the amount
+(\code{MAD}, \code{EUR}, \code{Dhs}), then parses the rest with \code{\link[=parsenum]{parsenum()}}.
+}
+\examples{
+parsecurrency(c("$1,250", "MAD 1,250", "1,250.50 USD"))
+parsecurrency(c("1 250,00 \u20ac", "-1.250 Dhs"), decimal = ",")
 }

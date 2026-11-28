@@ -14,7 +14,8 @@ parseint(x, na = character(), strict = FALSE)
 \item{strict}{Raise an error if any non-missing value fails to parse.}
 }
 \value{
-An integer vector.
+An integer vector. Values with a fractional part (\code{"72.5"}) are failures (\code{NA}), not
+truncated.
 }
 \description{
 Parse text as integers

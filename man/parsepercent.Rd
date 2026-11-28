@@ -4,16 +4,23 @@
 \alias{parsepercent}
 \title{Parse a percentage string as a number}
 \usage{
-parsepercent(x, strict = FALSE)
+parsepercent(x, strict = FALSE, decimal = ".")
 }
 \arguments{
 \item{x}{An atomic vector.}
 
 \item{strict}{Raise an error if any non-missing value fails to parse.}
+
+\item{decimal}{Decimal mark used in the input strings, as in \code{\link[=parsenum]{parsenum()}}.}
 }
 \value{
-A numeric vector.
+A numeric vector of proportions: values ending in \verb{\%} are divided by 100, values
+without \verb{\%} are taken as already proportions.
 }
 \description{
 Parse a percentage string as a number
+}
+\examples{
+parsepercent(c("23.9\%", "0.239", "87,5 \%"))
+parsepercent("87,5\%", decimal = ",")
 }
