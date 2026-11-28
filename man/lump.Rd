@@ -14,7 +14,8 @@ lump(x, n = 5, other = "Other")
 \item{other}{Label used for values outside the top \code{n}.}
 }
 \value{
-A character vector.
+A factor when \code{x} is a factor (kept levels in their original order,
+then \code{other}), otherwise a character vector.
 }
 \description{
 Lump infrequent values into "Other"

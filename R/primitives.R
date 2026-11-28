@@ -2278,32 +2278,44 @@ convertcols <- function(data, cols, fun, ...) applycols(data, cols = cols, fun =
 #' @param x An atomic vector.
 #' @param groups Named list mapping a replacement label to the values it should collapse.
 #'
-#' @return A character vector with levels collapsed.
+#' @return A factor with levels collapsed when `x` is a factor (new levels in
+#'   the order they first appear in `levels(x)`), otherwise a character vector.
 #' @export
-collapselevels <- function(x, groups) collapsevalues(as.character(x), groups)
+collapselevels <- function(x, groups) {
+  if (!is.factor(x)) return(collapsevalues(as.character(x), groups))
+  lv <- collapsevalues(levels(x), groups)
+  factor(lv[x], levels = unique(lv))
+}
 #' Lump infrequent values into "Other"
 #'
 #' @param x An atomic vector.
 #' @param n Integer count.
 #' @param other Label used for values outside the top `n`.
 #'
-#' @return A character vector.
+#' @return A factor when `x` is a factor (kept levels in their original order,
+#'   then `other`), otherwise a character vector.
 #' @export
 lump <- function(x, n = 5, other = "Other") {
   tab <- sort(table(x), decreasing = TRUE)
   keep <- names(tab)[seq_len(min(n, length(tab)))]
   out <- as.character(x)
   out[!out %in% keep] <- other
-  out
+  if (!is.factor(x)) return(out)
+  lv <- levels(x)[levels(x) %in% keep]
+  factor(out, levels = if (any(out %in% other)) c(lv, other) else lv)
 }
 #' Reorder factor levels
 #'
 #' @param x An atomic vector.
-#' @param by Character vector of column names identifying groups or join keys.
+#' @param by Levels to put first, in this order. Levels not listed keep their
+#'   relative order after them.
 #'
 #' @return A factor with reordered levels.
 #' @export
-reorderlevels <- function(x, by) factor(x, levels = by)
+reorderlevels <- function(x, by) {
+  lv <- if (is.factor(x)) levels(x) else sort(unique(as.character(x)))
+  factor(x, levels = c(by, setdiff(lv, by)))
+}
 #' Add levels to a factor
 #'
 #' @param x An atomic vector.
