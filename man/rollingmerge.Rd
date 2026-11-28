@@ -22,8 +22,17 @@ rollingmerge(
 \item{tolerance}{Maximum distance allowed for rolling matches.}
 }
 \value{
-A basetable with rows from \code{x} joined to nearest matches in \code{y}.
+A basetable with rows from \code{x} joined to nearest matches in \code{y}:
+the columns of \code{x}, then the \code{y} rolling key and the other non-key
+columns of \code{y}. A \code{y} column whose name is already in \code{x} gets a
+\code{.y} suffix, so the rolling key comes back as e.g. \code{t.y}: the matched
+\code{y} time, to check the gap.
 }
 \description{
 Join tables using a rolling match on the last key column.
+}
+\examples{
+x <- data.frame(id = 1, t = c(5, 10))
+y <- data.frame(id = 1, t = c(3, 9), val = c("a", "b"))
+rollingmerge(x, y, by = c("id", "t")) # t.y is the matched y time
 }
