@@ -10,9 +10,7 @@
 ^\.gitignore$
 ^bench$
 ^backend-redesign$
-^\.claude$
-^\.agents$
-^\.codex$
 ^basetable\.Rcheck$
 ^.*\.tar\.gz$
 ^vignettes/figure$
+^\.[^/]*$
