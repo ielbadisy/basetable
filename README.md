@@ -1,4 +1,4 @@
-# basetable
+# basetable <img src="man/figures/logo.png" align="right" height="139" alt="basetable hex logo: an acorn with an oak leaf" />
 
 <!-- badges: start -->
 [![CRAN status](https://www.r-pkg.org/badges/version/basetable)](https://CRAN.R-project.org/package=basetable)
