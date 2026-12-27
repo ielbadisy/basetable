@@ -16,7 +16,9 @@
 #'   named `<value>_<fun>`.
 #' @param where Optional character vector of simple row filters applied *in the
 #'   same pass* (predicate pushdown), each `"<col> <op> <literal>"` with `op`
-#'   one of `< <= > >= == !=`. String literals may be quoted. All are AND-ed.
+#'   one of `< <= > >= == !=`. All are AND-ed. A quoted literal is compared as
+#'   text (`"id == '007'"`), an unquoted number as a number. Text is ordered by
+#'   bytes (C locale), so ISO dates compare correctly. Missing values never pass.
 #' @param na.rm Logical; drop `NA` values before reducing.
 #' @param delim,quote,comment,header,skip,n_max,na See [btread()].
 #' @param n_threads Worker threads.
@@ -106,9 +108,10 @@ aggregate_from_file <- function(file,
       if (length(m) != 4L) stop("aggregate_from_file: cannot parse where clause: ", w, call. = FALSE)
       col <- resolve(m[2]); op <- code[[m[3]]]
       lit <- m[4]
-      lit <- sub("^([\"'])(.*)\\1$", "\\2", lit)
+      quoted <- grepl("^([\"']).*\\1$", lit)      # a quoted literal is text: "007" is a code, not 7
+      if (quoted) lit <- substr(lit, 2L, nchar(lit) - 1L)
       if (recode) lit <- iconv(lit, "UTF-8", encoding)
-      num <- suppressWarnings(as.numeric(lit))
+      num <- if (quoted) NA_real_ else suppressWarnings(as.numeric(lit))
       w_col  <- c(w_col, col)
       w_op   <- c(w_op, op)
       if (is.na(num)) { w_kind <- c(w_kind, 2L); w_dval <- c(w_dval, NA_real_); w_sval <- c(w_sval, lit) }

@@ -210,14 +210,17 @@ void run_range(const Job& J, size_t r0, size_t r1, Table& T) {
       const Job::Pred& pr = (*J.preds)[i];
       if (!fok[pr.col]) { pass = false; break; }
       const char* p = fb[pr.col]; size_t n = fn[pr.col];
-      if (pr.kind == K_STR) {
-        bool eq = (n == pr.sval.size() && std::memcmp(p, pr.sval.data(), n) == 0);
-        pass = (pr.op == 4) ? eq : !eq;                  // == / !=
+      if (J.opt->is_na(p, n)) { pass = false; break; }   // NA never passes, as subset()
+      if (pr.kind == K_STR) {                            // byte order (C locale)
+        const size_t m = pr.sval.size();
+        int c = std::memcmp(p, pr.sval.data(), std::min(n, m));
+        if (c == 0) c = (n > m) - (n < m);
+        pass = cmp_num(c, pr.op, 0);
       } else {
         double v; bool okd = false;
         if (n < sizeof(nbuf)) { std::memcpy(nbuf, p, n); nbuf[n] = 0;
           char* e; v = std::strtod(nbuf, &e); okd = (e == nbuf + n); }
-        pass = okd && cmp_num(v, pr.op, pr.dval);
+        pass = okd ? cmp_num(v, pr.op, pr.dval) : pr.op == 5;   // "abc" != 5
       }
     }
     if (!pass) continue;

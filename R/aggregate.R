@@ -22,6 +22,12 @@
 #'   vector or time series as first argument, a list as `by`, or any of the
 #'   stats-only arguments `x`, `formula`, `FUN`, `simplify`, `drop`, `subset`,
 #'   `na.action`, `nfrequency`, `ndeltat`, `ts.eps`.
+#'
+#'   In file mode, `where` filters rows during the pass: a character vector of
+#'   `"<col> <op> <literal>"` conditions, all of which must hold, with `op` one
+#'   of `<`, `<=`, `>`, `>=`, `==`, `!=`. A quoted literal is compared as text
+#'   (`"id == '007'"`), an unquoted number as a number. Text is ordered by bytes
+#'   (C locale), so ISO dates compare correctly. Missing values never pass.
 #' @return A basetable containing one row per group.
 #' @examples
 #' aggregate(mtcars, by = "cyl", value = "mpg", fun = mean)
