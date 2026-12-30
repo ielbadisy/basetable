@@ -42,6 +42,12 @@ it unchanged: a formula (\code{aggregate(y ~ g, data = d, FUN = mean)}), a
 vector or time series as first argument, a list as \code{by}, or any of the
 stats-only arguments \code{x}, \code{formula}, \code{FUN}, \code{simplify}, \code{drop}, \code{subset},
 \code{na.action}, \code{nfrequency}, \code{ndeltat}, \code{ts.eps}.
+
+In file mode, \code{where} filters rows during the pass: a character vector of
+\code{"<col> <op> <literal>"} conditions, all of which must hold, with \code{op} one
+of \code{<}, \code{<=}, \code{>}, \code{>=}, \code{==}, \code{!=}. A quoted literal is compared as text
+(\code{"id == '007'"}), an unquoted number as a number. Text is ordered by bytes
+(C locale), so ISO dates compare correctly. Missing values never pass.
 }
 \examples{
 aggregate(mtcars, by = "cyl", value = "mpg", fun = mean)
